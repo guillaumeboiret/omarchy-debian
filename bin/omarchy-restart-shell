@@ -121,6 +121,16 @@ omarchy_shell_pids() {
     jq -r '.[] | select(.config_path | endswith("/shell/shell.qml")) | "\(.pid)\t\(.config_path | rtrimstr("/shell.qml"))"' 2>/dev/null)
 }
 
+# Debian port: Quickshell 0.3.0 segfaults during a graceful shutdown, and its crash handler then
+# shows a crash dialog and relaunches a second shell. Stop the old shell and its crash handler
+# outright (SIGKILL) so neither happens; the shell keeps no state that needs a clean exit.
+if [[ -f /etc/debian_version ]]; then
+  for pid in $(quickshell list -a -j 2>/dev/null | jq -r --arg p "$CONFIG_DIR/shell.qml" '.[] | select(.config_path == $p) | .pid'); do
+    kill -9 $(pgrep -P "$pid") "$pid" 2>/dev/null
+  done
+  sleep 0.5
+fi
+
 # By pid, not path: Quickshell refuses a path whose config is gone.
 while timeout 30 quickshell kill -p "$CONFIG_DIR" --any-display >/dev/null 2>&1; do :; done
 while IFS= read -r pid; do
