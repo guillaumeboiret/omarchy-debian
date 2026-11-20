@@ -4,6 +4,10 @@
 # omarchy:group=system
 # omarchy:hidden=true
 
+# Debian port: opening the lid within 30 s of closing it cancels the lock + suspend that
+# omarchy-system-lid-close scheduled.
+systemctl --user stop omarchy-lid-sleep.timer >/dev/null 2>&1 || true
+
 # On non-ACPI laptops, omarchy-hw-laptop-closed queries logind, which reads the
 # switch independently of Hyprland and can briefly lag behind switch:off.
 # Re-check once before treating the lid as closed.
