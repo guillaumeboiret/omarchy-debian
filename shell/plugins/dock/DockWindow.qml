@@ -85,6 +85,9 @@ PanelWindow {
   readonly property int slotSize: iconSize + iconInset * 2
   readonly property int leftInset: position === "left" ? gap : 0
   readonly property int topInset: position === "top" ? gap : 0
+  // Debian port: the dock sits in a box styled like the shell's popups (theme
+  // background, accent border, window rounding), padded this much inside.
+  readonly property int boxPad: Style.spacing.sm + Style.normalBorderWidth
   // An app that is starting pulses down to this.
   readonly property real pulseOpacity: 0.7
   // Room inward of the dock for its menus: the tallest, the apps button's,
@@ -161,7 +164,7 @@ PanelWindow {
     if (!window.dock) return
     window.dock.moveScreen = window.screen
     window.dock.moveLength = window.vertical ? body.height : body.width
-    window.dock.moveThickness = window.slotSize
+    window.dock.moveThickness = window.slotSize + window.boxPad * 2
     window.dock.moveEdge = DockModel.nearestEdge(point.x, point.y, window.screen.width, window.screen.height, window.barEdge)
   }
 
@@ -217,7 +220,7 @@ PanelWindow {
   // which comes after the apps button.
   function slotIndexAt(point) {
     var along = window.vertical ? point.y : point.x
-    var first = window.slotSize
+    var first = window.slotSize + window.boxPad
     var count = window.dock ? window.dock.itemModel.count : 0
     return Math.max(0, Math.min(count, Math.round((along - first) / window.slotSize)))
   }
@@ -344,8 +347,8 @@ PanelWindow {
     right: window.position !== "left"
   }
 
-  implicitWidth: window.vertical ? window.gap + window.slotSize + window.popupRoom + window.submenuRoom : 0
-  implicitHeight: window.vertical ? 0 : window.gap + window.slotSize + window.popupRoom
+  implicitWidth: window.vertical ? window.gap + window.slotSize + window.boxPad * 2 + window.popupRoom + window.submenuRoom : 0
+  implicitHeight: window.vertical ? 0 : window.gap + window.slotSize + window.boxPad * 2 + window.popupRoom
 
   mask: Region {
     item: window.contentShown ? body : null
@@ -375,7 +378,7 @@ PanelWindow {
     id: edgeTrigger
 
     readonly property int margin: Math.round((window.slotSize + window.gap) / 2)
-    readonly property int depth: window.tucked ? (window.gap + Style.spacing.xxs) * 2 : window.gap + window.slotSize + margin
+    readonly property int depth: window.tucked ? (window.gap + Style.spacing.xxs) * 2 : window.gap + window.slotSize + window.boxPad * 2 + margin
     readonly property int length: (window.vertical ? body.height : body.width) + margin * 2
 
     x: window.position === "left" ? 0 : window.position === "right" ? window.width - depth : body.x - margin
@@ -436,7 +439,9 @@ PanelWindow {
       function onGlassyChanged() { Qt.callLater(shelf.place) }
     }
 
-    visible: on && window.present && body.tuck < window.slotSize + window.gap
+    // Debian port: the dock draws its own themed box (boxPad), which already
+    // stands the icons clear of what is beneath, so the shelf stays off.
+    visible: false
     opacity: body.opacity
     color: Util.alpha(Commons.Color.background, 0.35)
     radius: Math.round(window.slotSize * 0.2)
@@ -458,14 +463,14 @@ PanelWindow {
     LayoutMirroring.enabled: false
     LayoutMirroring.childrenInherit: true
 
-    width: slots.implicitWidth
-    height: slots.implicitHeight
+    width: slots.implicitWidth + window.boxPad * 2
+    height: slots.implicitHeight + window.boxPad * 2
     // How far the dock is tucked past its edge. Auto-hide slides it, but only
     // on the workspace it was already out on: a dock that was not shown, or
     // one arriving with a switch of workspace, is where it belongs at once.
     // Switching happens all day, and a dock sliding off as the windows come
     // in says nothing about where either went.
-    readonly property real tuckTarget: window.tucked ? window.slotSize + window.gap : 0
+    readonly property real tuckTarget: window.tucked ? window.slotSize + window.boxPad * 2 + window.gap : 0
     property real tuck: 0
     // The workspace the dock has been placed on. It follows a switch only
     // once everything the switch changes has settled, so whatever comes of
@@ -537,6 +542,20 @@ PanelWindow {
         var at = point.position
         if (Math.hypot(at.x - window.dropPoint.x, at.y - window.dropPoint.y) > Style.space(4)) window.hoverStale = false
       }
+    }
+
+    BorderSurface {
+      id: box
+      anchors.fill: parent
+      // The slots run through the gap at the screen edge so they take clicks
+      // there; the box stays clear of that gap, off the edge like a popup.
+      anchors.leftMargin: window.position === "left" ? window.gap : 0
+      anchors.rightMargin: window.position === "right" ? window.gap : 0
+      anchors.topMargin: window.position === "top" ? window.gap : 0
+      anchors.bottomMargin: window.position === "bottom" ? window.gap : 0
+      radius: Style.cornerRadius
+      color: Commons.Color.popups.background
+      borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
     }
 
     Grid {
