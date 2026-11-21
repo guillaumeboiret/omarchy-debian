@@ -84,7 +84,7 @@ Two more widgets appear on the top bar only once you install the matching servic
 
 The **Tailscale** panel connects and disconnects your tailnet (the private network Tailscale makes of your machines), switches between accounts, and picks an exit node, a machine your internet traffic leaves through (your own machines and Mullvad regions both show up in that list).
 
-It also browses your machines. With one selected, `s` sends files to it over Taildrop, Tailscale's file transfer, which is the fastest way to move a file to your phone or another laptop. `c` copies the machine's IP, `n` its name, and `d` its full DNS name. There's a send button on each machine row too, if you'd rather click. The same thing from the terminal is `omarchy tailscale send <machine> [file...]`. See [networking](36-networking.md) for more.
+It also browses your machines. With one selected, `s` sends files to it over Taildrop, Tailscale's file transfer, which is the fastest way to move a file to your phone or another laptop. `c` copies the machine's IP, `n` its name, and `d` its full DNS name. `v` puts your clipboard (text or an image) on that machine's clipboard over ssh, for your own online Macs and Linux machines; it's also the last entry of the copy menu. There's a send button on each machine row too, if you'd rather click. The same thing from the terminal is `omarchy tailscale send <machine> [file...]`. See [networking](36-networking.md) for more.
 
 The **Dropbox** panel handles login, shows how much storage you've used, and lists recently synced files.
 

@@ -108,8 +108,9 @@ The panel also browses your machines, and that's where Taildrop, Tailscale's fil
 | `c` | Copy its IP |
 | `n` | Copy its name |
 | `d` | Copy its full DNS name |
+| `v` | Send it your clipboard (text or an image) over ssh, for your own online Macs and Linux machines |
 
-The terminal equivalent is `omarchy tailscale send <machine> [file...]`. Files sent to you land in `~/Downloads` automatically, and the notification announcing an arrival waits until you click it open or dismiss it, so a file that turns up while you're away is still there when you get back.
+The terminal equivalents are `omarchy tailscale send <machine> [file...]` and `omarchy tailscale clipboard send <machine>`. Files sent to you land in `~/Downloads` automatically, and the notification announcing an arrival waits until you click it open or dismiss it, so a file that turns up while you're away is still there when you get back.
 
 Installing it also adds a web app for the Tailscale admin console.
 
