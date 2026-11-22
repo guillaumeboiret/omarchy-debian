@@ -1872,9 +1872,10 @@ Item {
     exclusiveZone: surfaceThickness
 
     // Debian port: a window held full screen below the camera notch on this
-    // screen's workspace (default/hypr/notch-fullscreen.lua) turns the strip
-    // into a black band of the notch's height, shown even if the bar is hidden,
-    // whose exclusive zone keeps the window below the notch.
+    // screen's workspace (default/hypr/notch-fullscreen.lua) covers the strip
+    // with a black band of the notch's height, shown even if the bar is hidden,
+    // whose exclusive zone keeps the window below the notch. The widgets stay
+    // laid out and shown underneath, so the bar comes back exactly as it was.
     readonly property int notchFullscreen: {
       if (root.position !== "top") return 0
       var monitor = Hyprland.monitorFor(screen)
@@ -1921,7 +1922,11 @@ Item {
     }
 
     // The same thickness the bar publishes for its screen (screenBarSizes).
-    readonly property int thickness: Math.max(root.thicknessFor(screen), notchFullscreen)
+    readonly property int thickness: root.thicknessFor(screen)
+    // Debian port: the surface is as thick as the strip or, under the notch
+    // band, as the band, which is taller than the bar on a notch screen. The
+    // strip keeps its own thickness inside it, so its widgets stay as they are.
+    readonly property int surfaceTarget: Math.max(thickness, notchFullscreen)
 
     // The surface is the strip and nothing more: a drag that strays off it
     // keeps the pointer because the compositor holds a pressed surface's
@@ -1938,7 +1943,7 @@ Item {
     // Until its first frame is up the surface follows the bar directly, so a
     // bar that waits for its notch floor maps at it.
     property string surfaceEdge: root.position
-    property int surfaceThickness: thickness
+    property int surfaceThickness: surfaceTarget
     readonly property bool surfaceVertical: surfaceEdge === "left" || surfaceEdge === "right"
     implicitWidth: surfaceVertical ? surfaceThickness : 0
     implicitHeight: surfaceVertical ? 0 : surfaceThickness
@@ -1950,11 +1955,11 @@ Item {
     property int settleFrames: 0
     // A binding, so the strip is clear in the next frame whatever order the
     // position and thickness handlers run in.
-    readonly property bool resizeDue: presented && (root.vertical !== surfaceVertical || thickness !== surfaceThickness)
+    readonly property bool resizeDue: presented && (root.vertical !== surfaceVertical || surfaceTarget !== surfaceThickness)
 
     function holdSurface() {
       surfaceEdge = root.position
-      surfaceThickness = thickness
+      surfaceThickness = surfaceTarget
     }
 
     function finishSettle() {
@@ -1974,7 +1979,7 @@ Item {
     // stretch, a resize needs no settle either.
     function follow() {
       if (!presented || settle !== "") return
-      if (resizeDue && visible && !parked && !underFullscreen && surfaceThickness > 0 && thickness > 0) {
+      if (resizeDue && visible && !parked && !underFullscreen && surfaceThickness > 0 && surfaceTarget > 0) {
         settle = "clearing"
         settleFrames = 0
         settleWatchdog.restart()
@@ -1986,6 +1991,7 @@ Item {
 
     Component.onCompleted: if (!cutoutPending) cutoutWaitOver = true
     onThicknessChanged: followLater.restart()
+    onNotchFullscreenChanged: followLater.restart()
     Connections {
       target: root
       function onPositionChanged() { followLater.restart() }
@@ -2091,7 +2097,7 @@ Item {
 
       Rectangle {
         anchors.fill: parent
-        color: barWindow.notchFullscreen > 0 ? "black" : (root.transparent ? "transparent" : (root.glassy ? root.glassBackground : root.background))
+        color: root.transparent ? "transparent" : (root.glassy ? root.glassBackground : root.background)
       }
 
       // Fills a clear or glassy bar with the theme background while the Quake
@@ -2106,9 +2112,18 @@ Item {
 
       Loader {
         anchors.fill: parent
-        visible: barWindow.notchFullscreen <= 0
         sourceComponent: root.vertical ? verticalBar : horizontalBar
       }
+    }
+
+    // Debian port: the notch band over the strip (see notchFullscreen).
+    Rectangle {
+      visible: barWindow.notchFullscreen > 0
+      x: 0
+      y: 0
+      width: parent.width
+      height: barWindow.notchFullscreen
+      color: "black"
     }
 
     PopupWindow {
