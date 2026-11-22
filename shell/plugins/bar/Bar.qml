@@ -1967,20 +1967,8 @@ Item {
     visible: cutoutWaitOver || !cutoutPending
     // An explicit zone instead of Auto, so it moves with the surface's
     // thickness in the same commit (settle below).
-    exclusionMode: parked ? ExclusionMode.Ignore : ExclusionMode.Normal
+    exclusionMode: root.barHidden ? ExclusionMode.Ignore : ExclusionMode.Normal
     exclusiveZone: surfaceThickness
-
-    // Debian port: a window held full screen below the camera notch on this
-    // screen's workspace (default/hypr/notch-fullscreen.lua) turns the strip
-    // into a black band of the notch's height, shown even if the bar is hidden,
-    // whose exclusive zone keeps the window below the notch.
-    readonly property int notchFullscreen: {
-      if (root.position !== "top") return 0
-      var monitor = Hyprland.monitorFor(screen)
-      var workspace = monitor ? monitor.activeWorkspace : null
-      return workspace ? BarModel.notchFullscreenStrip(Hyprland.toplevels.values, workspace.id) : 0
-    }
-    readonly property bool parked: root.barHidden && notchFullscreen <= 0
 
     // sameWindow, not identity: the drag records the QsWindow interface of
     // the slot's window, which is not this PanelWindow object itself.
@@ -1991,7 +1979,7 @@ Item {
     // thick a notch floor makes it.
     // qmllint disable unresolved-type
     margins {
-      top: barWindow.parked && barWindow.surfaceEdge === "top" ? -barWindow.surfaceThickness : 0
+      top: root.barHidden && barWindow.surfaceEdge === "top" ? -barWindow.surfaceThickness : 0
       bottom: root.barHidden && barWindow.surfaceEdge === "bottom" ? -barWindow.surfaceThickness : 0
       left: root.barHidden && barWindow.surfaceEdge === "left" ? -barWindow.surfaceThickness : 0
       right: root.barHidden && barWindow.surfaceEdge === "right" ? -barWindow.surfaceThickness : 0
@@ -2020,7 +2008,7 @@ Item {
     }
 
     // The same thickness the bar publishes for its screen (screenBarSizes).
-    readonly property int thickness: Math.max(root.thicknessFor(screen), notchFullscreen)
+    readonly property int thickness: root.thicknessFor(screen)
 
     // The surface is the strip and nothing more: a drag that strays off it
     // keeps the pointer because the compositor holds a pressed surface's
@@ -2073,7 +2061,7 @@ Item {
     // stretch, a resize needs no settle either.
     function follow() {
       if (!presented || settle !== "") return
-      if (resizeDue && visible && !parked && !underFullscreen && surfaceThickness > 0 && thickness > 0) {
+      if (resizeDue && visible && !root.barHidden && !underFullscreen && surfaceThickness > 0 && thickness > 0) {
         settle = "clearing"
         settleFrames = 0
         settleWatchdog.restart()
@@ -2172,7 +2160,7 @@ Item {
     // above whenever a window on any other workspace leaves fullscreen, or
     // the layer remaps. The invisible strip would then take the clicks meant
     // for the top of the fullscreen window.
-    mask: (underFullscreen || notchFullscreen > 0) && !dragActive ? noInputRegion : null
+    mask: underFullscreen && !dragActive ? noInputRegion : null
 
     Region {
       id: noInputRegion
@@ -2190,7 +2178,7 @@ Item {
 
       Rectangle {
         anchors.fill: parent
-        color: barWindow.notchFullscreen > 0 ? "black" : (root.transparent ? "transparent" : (root.glassy ? root.glassBackground : root.background))
+        color: root.transparent ? "transparent" : (root.glassy ? root.glassBackground : root.background)
       }
 
       // Fills a clear or glassy bar with the theme background while the Quake
@@ -2205,7 +2193,6 @@ Item {
 
       Loader {
         anchors.fill: parent
-        visible: barWindow.notchFullscreen <= 0
         sourceComponent: root.vertical ? verticalBar : horizontalBar
       }
     }
