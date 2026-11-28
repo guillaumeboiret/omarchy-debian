@@ -29,6 +29,10 @@ Item {
   property real minWidth: Style.space(160)
   property real maxWidth: Style.space(560)
   property var actions: []                   // what the sender put on the wire
+  // How many cards share this one's deck. The front card of a deck of several
+  // carries their count while the deck is shut, and offers to clear them all
+  // once it opens.
+  property int deckCount: 0
 
   // The pointer in the deck's coordinates: the deck owns hover, so cards and
   // their buttons work out what is under it themselves.
@@ -71,6 +75,7 @@ Item {
   signal actionInvoked(string identifier)
   signal execInvoked(int index)
   signal linkOpened()
+  signal deckCleared()
 
   readonly property bool critical: row.urgency === 2
   readonly property color dimColor: Qt.darker(Commons.Color.notifications.text, 1.4)
@@ -480,6 +485,47 @@ Item {
             anchors.right: parent.right
             anchors.verticalCenter: title.verticalCenter
             spacing: Style.space(5)
+
+            // The deck's count, "+2" behind this card while it is shut, and a
+            // "Clear all" for the lot once it is open. One pill, so opening the
+            // deck moves nothing in the headline but the pill's own width.
+            Item {
+              id: deckPill
+              readonly property bool shown: card.deckCount > 1 && card.place.front === true && !card.place.leaving
+              readonly property bool clears: shown && card.expanded
+              readonly property bool hot: clears && card.pointerOver(deckPill)
+              visible: shown
+              anchors.verticalCenter: parent.verticalCenter
+              width: pillLabel.implicitWidth + Style.space(12)
+              height: pillLabel.implicitHeight + Style.space(4)
+              opacity: card.contentOpacity
+
+              Rectangle {
+                anchors.fill: parent
+                radius: height / 2
+                color: deckPill.hot ? Style.hoverFillFor(Commons.Color.notifications.text, Commons.Color.accent)
+                                    : Style.normalFillFor(Commons.Color.notifications.text, card.accentColor, Commons.Color.urgent)
+              }
+
+              Text {
+                id: pillLabel
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: deckPill.clears ? I18n.t("notifications.clearDeck")
+                                      : I18n.t("notifications.moreInDeck").arg(I18n.formatNumber(card.deckCount - 1))
+                color: deckPill.hot ? Commons.Color.notifications.text : card.dimColor
+                font.family: Style.font.family
+                font.pixelSize: Style.font.bodySmall
+              }
+
+              MouseArea {
+                anchors.fill: parent
+                anchors.margins: -Style.space(3)
+                enabled: deckPill.clears
+                cursorShape: Qt.PointingHandCursor
+                onClicked: card.deckCleared()
+              }
+            }
 
             // The time and the hover close mark share one square and
             // crossfade, so nothing in the headline moves.

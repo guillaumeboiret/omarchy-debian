@@ -893,6 +893,17 @@ Item {
     return keys.length
   }
 
+  // Every card in one deck, from its "Clear all": one move for the lot.
+  function clearDeck(groupKey) {
+    var keys = []
+    for (var i = 0; i < toasts.count; i++) {
+      var row = toasts.get(i)
+      if (!leaving[row.key] && Layout.groupKeyFor(row) === groupKey) keys.push(String(row.key))
+    }
+    closeToasts(keys, "dismissed")
+    return keys.length
+  }
+
   // The newest card still on screen, past any on their way out.
   function newestLive() {
     for (var i = 0; i < toasts.count; i++) {
@@ -1703,6 +1714,7 @@ Item {
               hovered: service.keyboardMode ? service.keyboardKey === model.key : service.hoverKey === model.key
               selected: service.keyboardMode && service.keyboardKey === model.key
               actions: service.actionsOf(model.key, service.refsRevision)
+              deckCount: place.deckSize || 0
               hoverX: service.hoverX
               hoverY: service.hoverY
               // A click is the mouse taking over: it ends keyboard mode, which
@@ -1739,6 +1751,7 @@ Item {
               onExpired: service.closeToast(model.key, "expired")
               onActivated: { service.stopKeyboard(); service.activate(model.key) }
               onDismissed: { service.stopKeyboard(); service.closeToast(model.key, "dismissed") }
+              onDeckCleared: { service.stopKeyboard(); service.clearDeck(Layout.groupKeyFor(model)) }
             }
           }
         }

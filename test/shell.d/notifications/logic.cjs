@@ -315,6 +315,18 @@ for (const body of ['Your verification code is 938271', 'Your code is 938 271', 
     assert.deepEqual({ ...Delivery.deckMargins(position, thickness, 10) }, { top, right }, position)
 }
 
+// -------------------------------------------------------------------- layout
+{ // Every card knows how many share its deck, shut or open, for the front
+  // card's "+N" and "Clear all".
+  const rows = [{ key: 'a2', groupKey: 'app:slack' }, { key: 'b1', groupKey: 'app:signal' },
+                { key: 'a1', groupKey: 'app:slack' }, { key: 'a0', groupKey: 'app:slack' }]
+  for (const expanded of [false, true]) {
+    const { placements } = Layout.compute(rows, { expanded, openDeck: 'app:slack' })
+    assert.deepEqual(['a2', 'a1', 'a0', 'b1'].map(k => placements[k].deckSize), [3, 3, 3, 1], 'expanded ' + expanded)
+    assert.ok(placements.a2.front && !placements.a1.front)
+  }
+}
+
 // --------------------------------------------------- Service.qml functions
 const source = fs.readFileSync(load.dir + '/Service.qml', 'utf8')
 // One QML function by name: its own line when that balances,
