@@ -1,7 +1,8 @@
--- Debian port: Hyprland is a local build with
--- debian/hyprland/local-clip-sliding-workspace.patch (version ending in +local1).
--- An apt upgrade replaces it with the stock package, which brings back off-screen
--- scrolling columns sliding over the next workspace. Say so once per version.
+-- Debian port: Hyprland is a local build with the debian/hyprland/local-*.patch
+-- files (version ending in +localN). An apt upgrade replaces it with the stock
+-- package, which brings back off-screen scrolling columns sliding over the next
+-- workspace and, until Debian's Hyprland has upstream 271b0d1eb4, windows left
+-- without the keyboard after a shell panel closes. Say so once per version.
 
 hl.on("hyprland.start", function()
   local query = io.popen("dpkg-query -W -f='${Version}' hyprland 2>/dev/null")
@@ -28,5 +29,5 @@ hl.on("hyprland.start", function()
     file:write(version, "\n")
     file:close()
   end
-  hl.exec_cmd(o.notify("Hyprland " .. version .. " is the stock build: the sliding-workspace clip patch is gone. See debian/hyprland/README.md in the Omarchy port."))
+  hl.exec_cmd(o.notify("Hyprland " .. version .. " is the stock build: the local patches (sliding-workspace clip, keyboard back after a panel closes) are gone. See debian/hyprland/README.md in the Omarchy port."))
 end)

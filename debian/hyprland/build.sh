@@ -1,11 +1,13 @@
 #!/bin/bash
-# Rebuild Debian's hyprland 0.55.2+ds-1~bpo13+1 with local-clip-sliding-workspace.patch
-# as 0.55.2+ds-1~bpo13+1+local1 (see README.md next to this script).
+# Rebuild Debian's hyprland 0.55.2+ds-1~bpo13+1 with the local-*.patch files next
+# to this script as 0.55.2+ds-1~bpo13+1+local2 (see README.md there).
 #
 # Builds without sudo: the build dependencies are unpacked into a scratch prefix,
-# at the exact versions the stock package links against (libhyprutils12 0.13.1,
-# libaquamarine10 0.11.0 from snapshot.debian.org, which the archive no longer has).
-# Output: ~/.cache/omarchy-debian/hyprland/hyprland_*+local1_arm64.deb
+# at the exact versions the stock package was built with (from snapshot.debian.org,
+# since the archive drops them as backports moves on).
+# Output: ~/.cache/omarchy-debian/hyprland/hyprland_*+local2_arm64.deb
+#
+# JOBS=4 debian/hyprland/build.sh   # fewer compilers at once (each takes about 1G of RAM)
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -14,7 +16,7 @@ out=$HOME/.cache/omarchy-debian/hyprland
 pool=https://deb.debian.org/debian/pool/main
 snapshot=https://snapshot.debian.org/file
 ver=0.55.2+ds-1~bpo13+1
-local_ver=$ver+local1
+local_ver=$ver+local2
 pf=$work/prefix
 lib=$pf/usr/lib/aarch64-linux-gnu
 
@@ -26,7 +28,8 @@ for f in "hyprland_$ver.dsc" "hyprland_$ver.debian.tar.xz" hyprland_0.55.2+ds.or
 done
 
 # Build dependencies at the versions the stock build used (its .buildinfo on
-# buildinfos.debian.net). The ones the archive has dropped come from snapshot.debian.org.
+# buildinfos.debian.net). Everything from backports comes from snapshot.debian.org,
+# pinned by SHA-1: backports replaces those versions within weeks.
 (
   cd debs
   while read -r sha1 file; do
@@ -40,10 +43,13 @@ b8118aa5944b9a9fe74d39bb27af0bce91652bcc hyprland-protocols_0.7.0-1~bpo13+1_all.
 d64873b59f0904ea982bab7c91b18f59da62d2d9 libhyprwire-dev_0.3.0-3~bpo13+1_arm64.deb
 8295ed6e8b401877f7d0a21cf6e716d529a5638f libglaze-dev_7.6.0-1~bpo13+1_all.deb
 57fa9dcc71c946ed8625963f5947cefab898e98b libudis86-dev_0+20221013-1.1_arm64.deb
+6be9efd59fd243f448012ae3c923b818592e95a7 hyprwayland-scanner_0.4.6-1~bpo13+1_arm64.deb
+93d64508c0e8afe8e77e11f2528cce16c673472d libhyprlang-dev_0.6.8-4~bpo13+1_arm64.deb
+bd82b7a28e8c94dea0dcccf41330e58831c2d357 libhyprcursor-dev_0.1.13-2~bpo13+1_arm64.deb
+9a779c9e5b426235fc29b56151e3e8e847585438 libhyprgraphics-dev_0.5.1-2~bpo13+1_arm64.deb
+cd386157fb1cf8b443ef227681706135d4431acf wayland-protocols_1.47-1~bpo13+1_all.deb
 SNAPSHOT
   apt-get download -q \
-    hyprwayland-scanner=0.4.6-1~bpo13+1 libhyprlang-dev=0.6.8-4~bpo13+1 libhyprcursor-dev=0.1.13-2~bpo13+1 \
-    libhyprgraphics-dev=0.5.1-2~bpo13+1 wayland-protocols=1.47-1~bpo13+1 \
     glslang-dev glslang-tools spirv-tools liblua5.4-dev libmuparser-dev libre2-dev libabsl-dev libseat-dev \
     libtomlplusplus-dev libxcb-xfixes0-dev libxcb-icccm4-dev libxcb-composite0-dev libxcb-res0-dev \
     libxcb-errors-dev libxcb-shape0-dev >/dev/null
@@ -63,21 +69,29 @@ for header in /usr/include/xcb/*.h; do
 done
 
 dpkg-source -x "hyprland_$ver.dsc" src >/dev/null
-cp "$here/local-clip-sliding-workspace.patch" src/debian/patches/
-echo local-clip-sliding-workspace.patch >> src/debian/patches/series
+for patch in "$here"/local-*.patch; do
+  cp "$patch" src/debian/patches/
+  echo "${patch##*/}" >> src/debian/patches/series
+done
 {
   printf 'hyprland (%s) trixie-backports; urgency=medium\n\n' "$local_ver"
   printf "  * Local build: clip windows of a sliding workspace to that workspace's\n"
   printf '    slot, so off-screen scrolling columns do not slide over the neighbouring\n'
-  printf '    workspace (d/p/local-clip-sliding-workspace.patch).\n\n'
+  printf '    workspace (d/p/local-clip-sliding-workspace.patch).\n'
+  printf '  * Local build: give the keyboard back to the focused window when a layer\n'
+  printf '    surface or a focus grab releases it; backport of upstream 271b0d1eb4\n'
+  printf '    (d/p/local-refocus-window-after-layer.patch).\n\n'
   printf ' -- Omarchy Debian port <omarchy@localhost>  %s\n\n' "$(date -R)"
   cat src/debian/changelog
 } > src/debian/changelog.new
 mv src/debian/changelog.new src/debian/changelog
 
-(cd src && env PATH="$pf/usr/bin:$PATH" PKG_CONFIG_PATH="$lib/pkgconfig:$pf/usr/share/pkgconfig" \
+# Only the stripped hyprland .deb is kept, so compile with minimal debug info (-g1)
+# and skip the -dbgsym package: the build tree takes a fraction of the disk.
+(cd src && env DEB_CFLAGS_STRIP=-g DEB_CFLAGS_APPEND=-g1 DEB_CXXFLAGS_STRIP=-g DEB_CXXFLAGS_APPEND=-g1 \
+  PATH="$pf/usr/bin:$PATH" PKG_CONFIG_PATH="$lib/pkgconfig:$pf/usr/share/pkgconfig" \
   CMAKE_PREFIX_PATH="$pf/usr" LIBRARY_PATH="$lib" CPATH="$pf/usr/include:$pf/usr/include/aarch64-linux-gnu" \
-  DEB_BUILD_OPTIONS="nocheck parallel=$(nproc)" dpkg-buildpackage -b -us -uc -d >"$work/build.log" 2>&1) \
+  DEB_BUILD_OPTIONS="nocheck noautodbg parallel=${JOBS:-$(nproc)}" dpkg-buildpackage -b -us -uc -d >"$work/build.log" 2>&1) \
   || { echo "build failed, see $work/build.log" >&2; exit 1; }
 
 cp "hyprland_${local_ver}_arm64.deb" "$out/"
