@@ -15,6 +15,8 @@ case ${1:-} in
 esac
 
 terminal_editors="nvim vim vi nano micro hx helix fresh"
+# Debian port: Emacs edits in a terminal too (emacs -nw, below), so it stays Emacs.
+terminal_editors+=" emacs"
 
 if [[ -f $default_editor ]]; then
   read -r editor <"$default_editor"
@@ -52,8 +54,9 @@ nvim | vim | vi | nano | micro | hx | helix | fresh)
   ;;
 emacs)
   # Inline ($EDITOR: git commit, sudoedit) edits in the terminal and waits,
-  # like the TUI editors; otherwise Emacs opens its own window.
-  if [[ $inline == "true" ]]; then
+  # like the TUI editors, as it must without a display (SSH, a TTY);
+  # otherwise Emacs opens its own window.
+  if [[ $inline == "true" || -z ${WAYLAND_DISPLAY:-} ]]; then
     exec "$editor" -nw "$@"
   else
     exec setsid uwsm-app -- "$editor" "$@"
