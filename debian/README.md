@@ -40,6 +40,7 @@ Then log out and choose the **Omarchy** session on the login screen. All three s
 
 Optional:
 - `sudo ./mesa-backports.sh`: newer Asahi Mesa from backports (`--rollback` undoes it)
+- `sudo ./kernel-proposed.sh`: Apple Silicon only. Asahi kernel 7.1 from trixie-proposed-bananas plus m1n1 1.5.2 from backports (6.17.9 loses HDMI after any sleep until a reboot). `--rollback` undoes it; the recovery steps are at the top of the file.
 - `sudo ./quiet-firmware-setup.sh`: Apple Silicon only. Hides U-Boot text at boot; the recovery steps are at the top of the file.
 
 ## Updating

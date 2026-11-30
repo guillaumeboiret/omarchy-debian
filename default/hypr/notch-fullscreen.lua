@@ -1,6 +1,7 @@
 -- Debian port (Apple Silicon): full screen below the camera notch, as on macOS.
 --
--- With apple_dcp show_notch=1 the built-in panel includes the notch rows, and
+-- With show_notch=1 (module appledrm from kernel 7.1, apple_dcp before) the
+-- built-in panel includes the notch rows, and
 -- Hyprland always sizes a fullscreen window to the whole output (the scrolling
 -- layout too), so its top disappears behind the camera. On that panel a window
 -- going full screen is held maximized instead, while the app is still told it
@@ -44,7 +45,10 @@ end
 -- the band macOS keeps black in full screen). 0 when the notch rows are hidden
 -- or the machine has none.
 local function notch_rows()
-  if (read("/sys/module/apple_dcp/parameters/show_notch") or ""):sub(1, 1) ~= "Y" then
+  local show_notch = read("/sys/module/appledrm/parameters/show_notch")
+    or read("/sys/module/apple_dcp/parameters/show_notch")
+    or ""
+  if show_notch:sub(1, 1) ~= "Y" then
     return 0
   end
   local node = (read("/proc/device-tree/aliases/dcp") or ""):gsub("%z.*$", "")
