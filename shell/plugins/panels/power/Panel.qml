@@ -722,7 +722,21 @@ Panel {
             ? Math.max(0, Math.min(23, Math.floor(chartMouse.mouseX / usageChart.slot))) : -1
           readonly property var hovered: hoveredIndex >= 0 ? root.usage.columns[hoveredIndex] : null
 
+          // Debian port: the quarter-hour chart drawn from UPower's own history
+          // (BatteryHistory.qml, with its own title), so it has data from the
+          // first open, in place of the hourly one below; the screen-on and
+          // battery-used figures stay beneath it.
+          BatteryHistory {
+            width: parent.width
+            active: root.opened && root.batteryPresent
+            liveLevel: root.batteryPresent ? Math.round(root.batteryFraction * 100) : -1
+            liveCharging: root.charging
+            foreground: root.bar.foreground
+            fontFamily: root.bar.fontFamily
+          }
+
           PanelSectionHeader {
+            visible: false  // Debian port: BatteryHistory above has the title
             text: Commons.I18n.t("power.batteryHistory")
             foreground: root.bar.foreground
             fontFamily: root.bar.fontFamily
@@ -733,6 +747,7 @@ Panel {
           // a strip for the part of the hour on external power.
           Item {
             id: usageChart
+            visible: false  // Debian port: BatteryHistory above draws the chart
             width: parent.width
             implicitHeight: levelHeight + Style.space(3) + stripHeight
 
@@ -962,20 +977,6 @@ Panel {
             elide: Text.ElideRight
             width: parent.width
           }
-        }
-
-        // ---------- Last 24 hours ----------
-        PanelSeparator {
-          foreground: root.bar.foreground
-        }
-
-        BatteryHistory {
-          width: parent.width
-          active: root.opened && root.batteryPresent
-          liveLevel: root.batteryPresent ? Math.round(root.batteryFraction * 100) : -1
-          liveCharging: root.charging
-          foreground: root.bar.foreground
-          fontFamily: root.bar.fontFamily
         }
 
         // ---------- Power profile picker ----------
