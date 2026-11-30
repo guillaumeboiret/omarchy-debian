@@ -99,6 +99,12 @@ Item {
 
   function fullscreenOn(name) {
     var revision = hyprRevision
+    // Debian port: a window held full screen below the notch
+    // (default/hypr/notch-fullscreen.lua) is maximized with a
+    // notch-fullscreen:<px> tag rather than in mode 2, and counts as well.
+    function heldBelowNotch(ipc) {
+      return (ipc.tags || []).some(function(tag) { return String(tag).indexOf("notch-fullscreen:") === 0 })
+    }
     if (!name) return false
     var screen = null
     for (var s = 0; s < Quickshell.screens.length; s++)
@@ -116,6 +122,7 @@ Item {
         if (!toplevel || !toplevel.workspace || toplevel.workspace.name !== specialName) continue
         var topIpc = toplevel.lastIpcObject || {}
         if ((Number(topIpc.fullscreen) & 2) !== 0) return true
+        if (heldBelowNotch(topIpc)) return true
       }
       return false
     }
@@ -127,6 +134,7 @@ Item {
       // A workspace also reports maximized windows as fullscreen. Only a real
       // fullscreen (mode bit 2) can be scanned out.
       if ((Number(ipc.fullscreen) & 2) !== 0) return true
+      if (heldBelowNotch(ipc)) return true
     }
     return false
   }

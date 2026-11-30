@@ -490,6 +490,16 @@ const summaries = rows => Array.from(rows, row => row.summary)
   assert.equal(s.fullscreenOn('game'), true)
 }
 
+{ // Debian port: a window held full screen below the notch counts as fullscreen.
+  const s = newCapacityScope()
+  const video = { lastIpcObject: { fullscreen: 1, tags: ['notch-fullscreen:37*'] } }
+  s.Quickshell.screens = [{ name: 'eDP-1',
+    monitor: { activeWorkspace: { hasFullscreen: true, toplevels: { values: [video] } } } }]
+  assert.equal(s.fullscreenOn('eDP-1'), true)
+  video.lastIpcObject.tags = ['notch-fullscreen*']
+  assert.equal(s.fullscreenOn('eDP-1'), false, 'a notch tag without a height is not a held window')
+}
+
 { // A real fullscreen window on the target display silences ordinary notifications
   // into history without flipping manual Do Not Disturb, while bypassing rows still show.
   const s = newCapacityScope()
