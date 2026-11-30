@@ -196,8 +196,11 @@ def main():
     on_stdin,
     loop,
   )
-  GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda: (loop.quit(), GLib.SOURCE_REMOVE)[1])
-  GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, lambda: (loop.quit(), GLib.SOURCE_REMOVE)[1])
+  # Debian port: Debian 13's PyGObject 3.50 has no GLibUnix.signal_add, the
+  # shorthand newer releases add; signal_add_full takes the same arguments.
+  signal_add = getattr(GLibUnix, "signal_add", None) or GLibUnix.signal_add_full
+  signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda: (loop.quit(), GLib.SOURCE_REMOVE)[1])
+  signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, lambda: (loop.quit(), GLib.SOURCE_REMOVE)[1])
 
   if not publish():
     return 0
