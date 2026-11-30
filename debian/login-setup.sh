@@ -15,20 +15,21 @@ OM=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 [ "$EUID" -eq 0 ] || { echo "run with sudo"; exit 1; }
 
 # --- Login screen -----------------------------------------------------------------------------
-# Omarchy's SDDM theme, shown by SDDM's Wayland greeter running on a minimal Hyprland.
+# Omarchy's SDDM theme, shown by SDDM's Wayland greeter running on a minimal Hyprland. Upstream
+# replaced SDDM with greetd (d0190471d) and deleted these files; debian/sddm keeps the last ones.
 DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends sddm qml6-module-qtquick-window
 
 install -d -m 755 /usr/share/sddm/themes/omarchy
-install -m 644 "$OM"/default/sddm/omarchy/* /usr/share/sddm/themes/omarchy/
+install -m 644 "$OM"/debian/sddm/omarchy/* /usr/share/sddm/themes/omarchy/
 
 # Greeter compositor config: upstream's, plus the Retina panel at scale 2 like the desktop.
-{ cat "$OM/default/sddm/hyprland.lua"
+{ cat "$OM/debian/sddm/hyprland.lua"
   printf '\n-- Debian port: Retina panel\nhl.monitor({ output = "eDP-1", mode = "preferred", position = "0x0", scale = 2 })\n'
 } > /usr/share/sddm/hyprland.lua
 chmod 644 /usr/share/sddm/hyprland.lua
 
 install -d -m 755 /etc/sddm.conf.d
-install -m 644 "$OM"/etc/sddm.conf.d/10-theme.conf "$OM"/etc/sddm.conf.d/10-wayland.conf /etc/sddm.conf.d/
+install -m 644 "$OM"/debian/sddm/sddm.conf.d/10-theme.conf "$OM"/debian/sddm/sddm.conf.d/10-wayland.conf /etc/sddm.conf.d/
 printf '[Users]\nRememberLastUser=true\nRememberLastSession=true\n' > /etc/sddm.conf.d/99-omarchy-login.conf
 
 # The theme draws in JetBrainsMono Nerd Font; the user's copy in ~/.local is unreadable to sddm.
