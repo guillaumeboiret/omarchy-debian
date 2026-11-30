@@ -141,7 +141,9 @@ Item {
     root.lateStagesArmed = false
     screenOffTimer.stop()
     suspendTimer.stop()
-    if (root.screenOffThisCycle) runProcess(screenOnProcess, "screen-on", "hyprctl dispatch 'hl.dsp.dpms({ action = \"enable\" })'")
+    // Through omarchy-brightness-display, like upstream's screen blanking, so the
+    // power panel's screen-on time counts it.
+    if (root.screenOffThisCycle) runProcess(screenOnProcess, "screen-on", "omarchy-brightness-display on")
     root.screenOffThisCycle = false
     logEvent("late-stages-cancel", reason || "")
   }
@@ -380,7 +382,7 @@ Item {
     onTriggered: {
       if (!root.idleEnabled || !root.lateStagesArmed) return
       root.screenOffThisCycle = true
-      root.runProcess(screenOffProcess, "screen-off", "hyprctl dispatch 'hl.dsp.dpms({ action = \"disable\" })'")
+      root.runProcess(screenOffProcess, "screen-off", "omarchy-brightness-display off")
     }
   }
 
