@@ -1,0 +1,39 @@
+#!/bin/bash
+
+# omarchy:summary=Turn off monitors stuck at 0x0 so the lock screen can cover the others
+# omarchy:hidden=true
+
+# Debian port: on Asahi, an HDMI hotplug after a sleep can leave the external DCP
+# unable to train the link until reboot. Every mode test then fails and Hyprland
+# keeps the output enabled at 0x0 (Monitor.cpp: "NO FALLBACK MODES"). Its
+# ext-session-lock surface is configured 0x0, Qt cannot map a 0-byte buffer and
+# commits a null one, and Hyprland kills the shell for that protocol error. Every
+# relaunch hits it again and the session stays locked with no lock screen
+# (2026-12-01, forced power-off).
+#
+# Turns each enabled 0x0 monitor off with a runtime rule, only while another
+# monitor still shows a picture: the lock needs somewhere to draw. A Hyprland
+# reload or restart drops the rule.
+#
+# Exits 0 after turning one off, 1 when none needed it, 2 when Hyprland cannot say.
+monitors=$(hyprctl monitors all -j 2>/dev/null) || exit 2
+
+mapfile -t modeless < <(jq -r '.[] | select(.disabled != true and (.width == 0 or .height == 0)) | .name' \
+  <<<"$monitors" 2>/dev/null)
+(( ${#modeless[@]} )) || exit 1
+
+jq -e 'any(.[]; .disabled != true and .width > 0 and .height > 0)' <<<"$monitors" >/dev/null 2>&1 || exit 1
+
+status=1
+for name in "${modeless[@]}"; do
+  # The name goes into Lua below, so only a plain connector name may pass.
+  [[ $name =~ ^[A-Za-z0-9._-]+$ ]] || continue
+  hyprctl eval "hl.monitor({ output = \"$name\", disabled = true })" >/dev/null 2>&1 || continue
+
+  status=0
+  logger -t omarchy-monitor "Turned off $name: it is stuck at 0x0, and a lock screen on it crashes the shell."
+  omarchy-notification-send -g 󰍹 "$name turned off" \
+    "It lost its video link and showed nothing. Restart the computer to get it back." >/dev/null 2>&1 || true
+done
+
+exit "$status"
