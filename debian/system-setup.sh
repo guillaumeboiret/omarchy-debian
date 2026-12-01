@@ -61,11 +61,14 @@ update-alternatives --set lua-interpreter /usr/bin/lua5.4
 install -o root -g root -m 755 "$OM/bin/omarchy-theme-set-browser-policy" /usr/bin/omarchy-theme-set-browser-policy
 #     Same for the Claude extension installer, which elevates only its packaged /usr/bin copy.
 install -o root -g root -m 755 "$OM/bin/omarchy-install-chromium-claude" /usr/bin/omarchy-install-chromium-claude
-sed 's/^%wheel /%sudo /' "$OM/etc/sudoers.d/omarchy-theme-browser" > /tmp/omarchy-theme-browser.sudoers
-if visudo -cf /tmp/omarchy-theme-browser.sudoers >/dev/null; then
-  install -o root -g root -m 440 /tmp/omarchy-theme-browser.sudoers /etc/sudoers.d/omarchy-theme-browser
-fi
-rm -f /tmp/omarchy-theme-browser.sudoers
+#     Both narrow passwordless rules; the Claude one lets the agents panel (no terminal) seed it.
+for rule in omarchy-theme-browser omarchy-chromium-claude; do
+  sed 's/^%wheel /%sudo /' "$OM/etc/sudoers.d/$rule" > "/tmp/$rule.sudoers"
+  if visudo -cf "/tmp/$rule.sudoers" >/dev/null; then
+    install -o root -g root -m 440 "/tmp/$rule.sudoers" "/etc/sudoers.d/$rule"
+  fi
+  rm -f "/tmp/$rule.sudoers"
+done
 
 # 11. Feature dependencies found by the manual audit
 apt-get install -y rfkill v4l-utils libxkbcommon-tools systemd-coredump npm python3-nautilus fido2-tools \
