@@ -14,3 +14,10 @@ done
 q=$(echo folio-*/src/FolderColumns.qml)
 expect "$q" 'clip: true'
 perl -0pi -e 's/(    Flickable \{\n        id: flick\n(?:.*\n){0,3}?)        acceptedButtons: Qt\.NoButton\n/$1/' "$q"
+# Qt 6.8: QPlatformSurfaceEvent is not pulled in by the private platform headers, so include it.
+f=$(echo folio-*/src/foreignparent.cpp)
+expect "$f" '^#include <QEvent>$'
+sed -i 's/^#include <QEvent>$/#include <QEvent>\n#include <QPlatformSurfaceEvent>/' "$f"
+# libwayland 1.23: wl_message.types is a non-const wl_interface **, so the type tables can't be const arrays.
+expect "$f" 'const wl_interface \*const importerTypes\[\]'
+sed -i -E 's/const wl_interface \*const (importerTypes|importedTypes)\[\]/const wl_interface *\1[]/' "$f"
