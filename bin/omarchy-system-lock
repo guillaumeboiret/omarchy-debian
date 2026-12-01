@@ -5,6 +5,10 @@
 # omarchy:name=lock
 # omarchy:examples=omarchy system lock
 
+# Debian port: a monitor stuck at 0x0 crashes the lock screen and leaves the session
+# locked with nothing to type into. Turn it off first.
+omarchy-hyprland-monitor-drop-modeless >/dev/null 2>&1 || true
+
 omarchy-shell lock lock >/dev/null
 
 # Set keyboard layout to default (first layout)

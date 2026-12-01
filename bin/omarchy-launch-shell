@@ -120,7 +120,19 @@ while true; do
     window_started=$SECONDS
   fi
 
+  # Debian port: a monitor stuck at 0x0 crashes the lock screen on every launch
+  # (see omarchy-hyprland-monitor-drop-modeless). Turn it off before trying again.
+  omarchy-hyprland-monitor-drop-modeless >/dev/null 2>&1 || true
+
   if (( ++attempts > 5 )); then
+    # Debian port: giving up while Hyprland holds a session lock leaves the session
+    # locked with no lock screen, and only a forced power-off gets out. Keep trying,
+    # slower, so a change such as unplugging a display can bring the lock screen back.
+    if omarchy-hyprland-session-locked; then
+      (( attempts == 6 )) && logger -t omarchy-shell "The Omarchy shell keeps exiting while the session is locked; retrying every 10 s."
+      sleep 10
+      continue
+    fi
     logger -t omarchy-shell "Giving up on the Omarchy shell after $attempts relaunches in under a minute."
     exit 1
   fi
