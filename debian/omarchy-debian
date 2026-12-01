@@ -328,7 +328,10 @@ apply_omarchy() {
     "$(pending old_base)" "$(pending new_base)" "$(date '+%A %-d %B %H:%M')" >"$LAST_UPDATE"
   discard_pending
   if command -v hyprctl >/dev/null && [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
-    hyprctl reload >/dev/null; omarchy-restart-shell >/dev/null 2>&1 || true
+    hyprctl reload >/dev/null
+    # It refuses while the screen is locked, which would leave the old shell running unnoticed.
+    omarchy-restart-shell >/dev/null 2>&1 ||
+      warn "the shell didn't restart (screen locked?) — run omarchy-restart-shell to load the new one"
     sleep 2
     [[ -z $(hyprctl configerrors 2>/dev/null | tr -d '[:space:]') ]] ||
       warn "Hyprland reports config errors after the update (hyprctl configerrors) — undo it with omarchy-update-undo, or let Claude fix it"
