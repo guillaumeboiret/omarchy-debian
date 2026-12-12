@@ -853,10 +853,10 @@ PanelWindow {
       radius: size / 2
       color: Commons.Color.popups.text
       opacity: 0.75
-      x: window.position === "left" ? window.slotSize - offset - size
+      x: window.position === "left" ? window.leftInset + window.slotSize - offset - size
         : window.position === "right" ? offset
         : centered
-      y: window.position === "top" ? window.slotSize - offset - size
+      y: window.position === "top" ? window.topInset + window.slotSize - offset - size
         : window.position === "bottom" ? offset
         : centered
       transform: Translate {
