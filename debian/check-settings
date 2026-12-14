@@ -1,0 +1,205 @@
+#!/bin/bash
+# check-settings — check the desktop still has the user's own settings. `omarchy-debian update`
+# runs it at the end; `omarchy-debian check-settings` runs it any time.
+#
+#   check-settings            Run the checks; exits 1 when one fails
+#   check-settings --accept   Make what is there now the expected value of every check that fails
+#                             (after changing a setting on purpose)
+#   check-settings --notify   Also send a desktop notification when one fails
+#
+# The checks are the user's own, in ~/.config/omarchy-debian/settings-checks.json:
+#
+#   {"checks": [
+#     {"name": "Bar is clear", "json": "~/.config/omarchy/shell.json", "path": ".bar.background", "expect": "none"},
+#     {"name": "Trackpad speed", "hypr": "input:sensitivity", "expect": 0.15},
+#     {"name": "Super+Return opens Claude", "bind": "SUPER + RETURN", "expect": "Claude Code"},
+#     {"name": "Weather on the bar", "widget": "omarchy.weather"},
+#     {"name": "Default browser", "cmd": "xdg-settings get default-web-browser", "expect": "firefox.desktop"}
+#   ]}
+#
+# json: a value in a JSON file (a jq path). hypr: a live Hyprland option. bind: the description of
+# the live key binding on that key combo (OPTION is the Mac Option key as Level3, MOD5). widget: a
+# widget the live bar shows. cmd: what a command prints ("live": true when it needs the session).
+# The live kinds (hypr, bind, widget, live cmd) need the Hyprland session; outside it they are
+# skipped. The running shell's log is also checked for QML errors.
+set -uo pipefail
+
+FILE=${OMARCHY_SETTINGS_CHECKS:-$HOME/.config/omarchy-debian/settings-checks.json}
+SHELL_DIR=${OMARCHY_PATH:-/usr/share/omarchy}/shell
+accept=0 notify=0
+for arg in "$@"; do
+  case $arg in
+    --accept) accept=1 ;;
+    --notify) notify=1 ;;
+    *) echo "Usage: check-settings [--accept] [--notify]" >&2; exit 2 ;;
+  esac
+done
+
+c_g=$'\e[32m' c_r=$'\e[31m' c_d=$'\e[2m' c_0=$'\e[0m'
+if [[ ! -t 1 ]]; then c_g="" c_r="" c_d="" c_0=""; fi
+
+if [[ ! -f $FILE ]]; then
+  echo "No settings checks yet: $FILE" >&2
+  exit 0
+fi
+jq -e '.checks | type == "array"' "$FILE" >/dev/null 2>&1 || { echo "$FILE is not valid: it needs a \"checks\" list" >&2; exit 2; }
+
+# Over SSH or from a timer the session's instance isn't in the environment: take the newest one.
+if [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} && -d ${XDG_RUNTIME_DIR:-/run/user/$UID}/hypr ]]; then
+  HYPRLAND_INSTANCE_SIGNATURE=$(ls -t "${XDG_RUNTIME_DIR:-/run/user/$UID}/hypr" 2>/dev/null | head -1)
+  export HYPRLAND_INSTANCE_SIGNATURE
+fi
+live=0
+[[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && hyprctl version >/dev/null 2>&1 && live=1
+
+binds="" bar=""
+if (( live )); then
+  binds=$(hyprctl binds -j 2>/dev/null)
+  # The shell takes a few seconds to come back after an update restarts it.
+  for _ in $(seq 20); do
+    bar=$(qs -p "$SHELL_DIR" ipc call shell debugBarGeometry 2>/dev/null)
+    jq -e 'length > 0' <<<"$bar" >/dev/null 2>&1 && break
+    bar=""
+    sleep 0.5
+  done
+fi
+
+# "SUPER + CTRL + RETURN" -> modmask and key, as hyprctl binds reports them.
+bind_parts() {
+  local combo=$1 mods=0 key="" part
+  local -a parts
+  IFS='+' read -ra parts <<<"$combo"
+  for part in "${parts[@]}"; do
+    part=${part//[[:space:]]/}
+    case ${part^^} in
+      SHIFT) (( mods |= 1 )) ;;
+      CAPS) (( mods |= 2 )) ;;
+      CTRL | CONTROL) (( mods |= 4 )) ;;
+      ALT) (( mods |= 8 )) ;;
+      SUPER | WIN | LOGO | MOD4) (( mods |= 64 )) ;;
+      # A Mac layout with lv3:alt_switch makes Option the Level3 key (MOD5), not Alt.
+      OPTION | MOD5) (( mods |= 128 )) ;;
+      *) key=$part ;;
+    esac
+  done
+  echo "$mods $key"
+}
+
+# Prints the current value as JSON, or nothing when the check can't run here.
+current_value() {
+  local check=$1 kind=$2 target value mods key
+  target=$(jq -r --arg k "$kind" '.[$k]' <<<"$check")
+  case $kind in
+    json)
+      target=${target/#\~/$HOME}
+      if [[ -f $target ]]; then
+        # A path that matches nothing is null; one that matches several is their list.
+        jq -c "[$(jq -r '.path' <<<"$check")] | if length > 1 then . else .[0] end" "$target" 2>/dev/null ||
+          echo '"(not readable)"'
+      else
+        echo '"(no file)"'
+      fi ;;
+    hypr)
+      (( live )) || return 0
+      value=$(hyprctl getoption "$target" -j 2>/dev/null)
+      jq -c 'if has("float") then .float elif has("int") then .int elif has("bool") then .bool
+             elif has("str") then .str elif has("css") then .css elif has("custom") then .custom
+             else "(no such option)" end' <<<"$value" 2>/dev/null || echo '"(no such option)"' ;;
+    bind)
+      (( live )) || return 0
+      read -r mods key < <(bind_parts "$target")
+      jq -c --argjson m "$mods" --arg k "$key" \
+        '[.[] | select(.modmask == $m and (.key | ascii_upcase) == ($k | ascii_upcase) and .submap == "") | .description]' <<<"$binds" ;;
+    widget)
+      (( live )) || return 0
+      [[ -n $bar ]] || { echo '"(the shell does not answer)"'; return 0; }
+      jq -c --arg id "$target" 'map(select(.id == $id)) |
+        if length == 0 then "missing" elif any(.visible) then "shown" else "hidden" end' <<<"$bar" ;;
+    cmd)
+      (( live )) || [[ $(jq -r '.live // false' <<<"$check") != "true" ]] || return 0
+      bash -c "$target" 2>/dev/null | jq -Rsc 'sub("\\s+$"; "")' ;;
+  esac
+}
+
+failed=0 passed=0 skipped=0 changed=0
+updated=$(cat "$FILE")
+count=$(jq '.checks | length' "$FILE")
+for (( i = 0; i < count; i++ )); do
+  check=$(jq -c ".checks[$i]" "$FILE")
+  name=$(jq -r '.name // "check \(.)"' <<<"$check")
+  kind=$(jq -r 'first(("json", "hypr", "bind", "widget", "cmd") as $k | select(has($k)) | $k) // ""' <<<"$check")
+  if [[ -z $kind ]]; then
+    echo "${c_r}✗${c_0} $name: unknown kind of check"
+    (( failed++ ))
+    continue
+  fi
+  actual=$(current_value "$check" "$kind")
+  if [[ -z $actual ]]; then
+    echo "${c_d}- $name (skipped: no Hyprland session)${c_0}"
+    (( skipped++ ))
+    continue
+  fi
+  if [[ $kind == "widget" ]]; then
+    expect='"shown"'
+    ok=$(jq -n --argjson a "$actual" '$a == "shown"')
+  elif [[ $kind == "bind" ]]; then
+    expect=$(jq -c '.expect' <<<"$check")
+    ok=$(jq -n --argjson a "$actual" --argjson e "$expect" 'any($a[]; . == $e)')
+  else
+    expect=$(jq -c '.expect' <<<"$check")
+    ok=$(jq -n --argjson a "$actual" --argjson e "$expect" '$a == $e')
+  fi
+  if [[ $ok == "true" ]]; then
+    echo "${c_g}✓${c_0} $name"
+    (( passed++ ))
+    continue
+  fi
+  if (( accept )) && [[ $kind != "widget" ]]; then
+    [[ $kind == "bind" ]] && actual=$(jq -c '.[0] // null' <<<"$actual")
+    updated=$(jq --argjson i "$i" --argjson a "$actual" '.checks[$i].expect = $a' <<<"$updated")
+    echo "${c_g}↻${c_0} $name: now expects $actual (was $expect)"
+    (( changed++ ))
+    continue
+  fi
+  echo "${c_r}✗${c_0} $name: expected $expect, found $actual"
+  (( failed++ ))
+done
+
+# QML errors in the running shell: a plugin or a patch an update broke.
+if (( live )); then
+  instance=$(qs list --all 2>/dev/null | awk -v p="$SHELL_DIR/shell.qml" '
+    /^Instance/ { id = $2; sub(":", "", id) } /Config path:/ && $3 == p { print id; exit }')
+  if [[ -z $instance ]]; then
+    echo "${c_r}✗${c_0} The shell is running"
+    (( failed++ ))
+  else
+    errors=$(qs log -i "$instance" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' |
+      grep -E '^ *(ERROR|CRIT|FATAL)|TypeError|ReferenceError|is not a type|is not installed|Cannot assign to non-existent' | head -5)
+    if [[ -z $errors ]]; then
+      echo "${c_g}✓${c_0} No errors in the shell's log"
+      (( passed++ ))
+    else
+      echo "${c_r}✗${c_0} Errors in the shell's log (qs log -i $instance):"
+      sed 's/^/    /' <<<"$errors"
+      (( failed++ ))
+    fi
+  fi
+fi
+
+if (( changed )); then
+  tmp=$(mktemp "$FILE.XXXXXX")
+  jq . <<<"$updated" >"$tmp" && mv "$tmp" "$FILE"
+fi
+
+summary="$passed passed, $failed failed"
+(( skipped )) && summary+=", $skipped skipped"
+(( changed )) && summary+=", $changed now expect what is there"
+echo "$summary"
+if (( failed )); then
+  if (( notify )); then
+    omarchy-notification-send -u critical "Some of your settings changed" \
+      "$failed check(s) failed. Run omarchy-debian check-settings to see which." >/dev/null 2>&1 || true
+  fi
+  exit 1
+fi
+exit 0

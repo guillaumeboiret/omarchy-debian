@@ -9,6 +9,8 @@
 #   omarchy-debian rollback          Undo the last Omarchy update (back to the port as it was before)
 #   omarchy-debian risky-changes     Files the last update changed in Hyprland config, keys or the shell
 #   omarchy-debian check-keys        Check volume/media/menu keys still reach the shell (also runs after each update)
+#   omarchy-debian check-settings    Check your own settings are still in place (also runs after each update);
+#                                    --accept makes what is there now the expected value (see debian/check-settings)
 #   omarchy-debian apps              List Omarchy apps with installed / available versions
 #   omarchy-debian apps install [N…] Build + install apps (default: all supported)
 #   omarchy-debian apps update       Rebuild only apps whose recipe version changed
@@ -476,6 +478,9 @@ case ${1:-help} in
     if command -v nvim >/dev/null && [[ -d $HOME/.config/nvim ]]; then
       say "Updating Neovim plugins"; nvim --headless "+Lazy! sync" +qa >/dev/null 2>&1 || warn "Neovim plugin update failed"
     fi
+    say "Checking your settings"
+    "$DEB/check-settings" --notify ||
+      warn "some of your settings changed (above) — undo the update with omarchy-update-undo, let Claude fix it, or keep the new values with: omarchy-debian check-settings --accept"
     if [[ -x $HOME/src/omarchy-dotfiles/sync.sh ]]; then
       say "Backing up personal configs to GitHub"
       "$HOME/src/omarchy-dotfiles/sync.sh" --push >/dev/null 2>&1 || warn "dotfiles backup failed"
@@ -488,6 +493,7 @@ case ${1:-help} in
   rollback) rollback_omarchy ;;
   risky-changes) risky_changes ;;
   check-keys) check_keys && say "All shell keys (volume, media, menus, panels) are wired" ;;
+  check-settings) shift; "$DEB/check-settings" "$@" ;;
   apps) shift; apps_cmd "$@" ;;
-  *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac
