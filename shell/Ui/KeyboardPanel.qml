@@ -425,8 +425,13 @@ PanelWindow {
     }
 
     function pressTargetAt(px, py) {
-      if (!root.anchorWindow || !root.anchorWindow.contentItem || !root.bar || !root.bar.clickTargets) return null
+      if (!root.anchorWindow || !root.anchorWindow.contentItem || !root.bar) return null
       var p = barPoint(px, py)
+      // Debian port: the bar finds the button itself. A third-party panel's bar
+      // (PluginBarApi) lists only that plugin's own buttons in clickTargets, so
+      // a click on any other button just closed the panel.
+      if (typeof root.bar.barButtonAt === "function") return root.bar.barButtonAt(root.anchorWindow, p.x, p.y)
+      if (!root.bar.clickTargets) return null
       var targets = root.bar.clickTargets
       for (var i = targets.length - 1; i >= 0; i--) {
         var target = targets[i]

@@ -40,6 +40,8 @@ QtObject {
   property var _popoutCardFor: null
   property var _switchPanelFrom: null
   property var _targetBelongsToWindow: null
+  property var _barButtonAt: null
+  property var _ownsBarObject: null
   property var _moduleWidgets: null
   property var _run: null
 
@@ -82,6 +84,21 @@ QtObject {
 
   function targetBelongsToWindow(target, window) {
     return _targetBelongsToWindow ? _targetBelongsToWindow(target, window) : false
+  }
+
+  // Debian port: the bar button under a point of a bar window, for this
+  // plugin's panel overlay to hand a click on the bar to it (KeyboardPanel),
+  // so one click switches from this plugin's panel to another. Another
+  // widget's button comes back as a handle that can only be pressed and show
+  // it is held, not as the button itself.
+  function barButtonAt(window, x, y) {
+    var target = _barButtonAt ? _barButtonAt(window, x, y) : null
+    if (!target || (_ownsBarObject && _ownsBarObject(target))) return target
+    return {
+      triggerPress: function(button) { target.triggerPress(button) },
+      get heldButtons() { return target.heldButtons },
+      set heldButtons(value) { if ("heldButtons" in target) target.heldButtons = value }
+    }
   }
 
   function moduleWidgets(id) {

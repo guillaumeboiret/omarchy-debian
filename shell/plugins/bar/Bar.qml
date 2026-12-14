@@ -429,6 +429,8 @@ Item {
       _notePopoutCard: function(card) { root.notePopoutCard(card) },
       _popoutCardFor: function(owner) { return root.popoutCardFor(owner) },
       _targetBelongsToWindow: function(target, window) { return root.targetBelongsToWindow(target, window) },
+      _barButtonAt: function(window, x, y) { return root.barButtonAt(window, x, y) },
+      _ownsBarObject: function(target) { return root.pluginOwnsBarObject(key, target) },
       _moduleWidgets: function(requestedId) {
         return String(requestedId || "") === String(moduleName || "")
           ? root.moduleWidgets(moduleName) : []
@@ -1488,6 +1490,22 @@ Item {
 
     target.triggerPress(button)
     return true
+  }
+
+  // Debian port: the button under a point of one of the bar's windows, for an
+  // open panel's overlay, which covers the bar and hands a click there on to
+  // the button underneath so one click switches panels. A third-party panel
+  // sees the bar through PluginBarApi, whose clickTargets lists only that
+  // plugin's own buttons, so it found no other button and the click only
+  // closed it; it asks here instead (PluginBarApi.barButtonAt).
+  function barButtonAt(window, x, y) {
+    if (!window || !window.contentItem) return null
+    for (var i = clickTargets.length - 1; i >= 0; i--) {
+      var target = clickTargets[i]
+      if (!moduleTargetClickable(target) || !targetBelongsToWindow(target, window)) continue
+      if (Util.itemContainsPoint(target, window.contentItem, x, y)) return target
+    }
+    return null
   }
 
   function colorHex(colorValue) {
