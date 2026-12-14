@@ -3575,6 +3575,20 @@ Item {
 
         if (!root.pressModuleClickTarget(slot, mouse.button, mouse.x, mouse.y)) mouse.accepted = false
       }
+
+      // Debian port: a quick second click on a widget comes as a double-click,
+      // and a MouseArea sends no clicked for it. Unanswered, it went on down to
+      // the bar's own double-click on empty space, which steps the bar
+      // background (cycleBackground), and the widget never saw it. It is a
+      // click on the widget, and it stops here.
+      onDoubleClicked: function(mouse) {
+        mouse.accepted = true
+        if (suppressClick) {
+          suppressClick = false
+          return
+        }
+        root.pressModuleClickTarget(slot, mouse.button, mouse.x, mouse.y)
+      }
     }
   }
 

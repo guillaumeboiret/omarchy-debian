@@ -471,13 +471,18 @@ PanelWindow {
 
     onPositionChanged: function(mouse) { hoveringBar = inBarRegion(mouse.x, mouse.y) }
     onExited: hoveringBar = false
-    onClicked: function(mouse) {
+    function handleClick(mouse) {
       // While Exclusive is priming, Hyprland may route a click from another
       // output here with translated coordinates. Never interpret that as a
       // click on this output's bar.
       if (root.focusPrimed && inBarRegion(mouse.x, mouse.y) && forwardBarClick(mouse.x, mouse.y, mouse.button)) return
       root.close()
     }
+    onClicked: function(mouse) { handleClick(mouse) }
+    // Debian port: Qt counts a click that comes soon after the last one, on any
+    // of the shell's surfaces, as the second click of a double-click, and a
+    // MouseArea sends no clicked for it. That click is a click all the same.
+    onDoubleClicked: function(mouse) { handleClick(mouse) }
   }
 
   // The panel surface only spans the anchor's screen, and the compositor
