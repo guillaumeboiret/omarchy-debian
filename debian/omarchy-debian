@@ -28,7 +28,7 @@ WORK="$HOME/.cache/omarchy-debian/build"
 DB="$HOME/.local/state/omarchy-debian/installed"
 # What the last update changed (before/after port commits, old/new upstream base) — for rollback and review.
 LAST_UPDATE="$HOME/.local/state/omarchy/last-update"
-# An update prepared (rebased + config-checked) but not applied yet: the worktree and its record.
+# An update prepared (merged + config-checked) but not applied yet: the worktree and its record.
 NEXT="$HOME/.cache/omarchy-debian/next"
 PENDING="$HOME/.local/state/omarchy/pending-update"
 PREFIX="$HOME/.local"
@@ -266,10 +266,17 @@ clean_or_die() {
   [[ -z $(git -C "$OM" status --porcelain --untracked-files=no) ]] || die "uncommitted changes in $OM — commit or stash them first"
 }
 
-# Step 1: rebase the Debian patches onto the new upstream in a separate worktree ($NEXT) and
+# Step 1: merge the new upstream into the Debian port in a separate worktree ($NEXT) and
 # check its config loads. $OM IS the running desktop (/usr/share/omarchy) and is not touched:
-# a conflict never leaves it half-rebased (Hyprland reloading it mid-rebase broke the Lua
+# a conflict never leaves it half-merged (Hyprland reloading it mid-update broke the Lua
 # config), and the prepared update can be reviewed — and fixed there — before it goes live.
+#
+# Merge, not rebase: a rebase replays every port commit one by one, so a patch that was
+# reworked or replaced long ago can still clash with upstream — upstream moves daily, and
+# with ~170 port commits almost every weekly update stopped on one. A merge only compares
+# the port as it is now with the new upstream, and git rerere replays any conflict
+# resolution recorded before, so it stops only when upstream changed the very lines a
+# Debian patch changes and no earlier resolution fits.
 prepare_omarchy() {
   say "Preparing the Omarchy update (Debian patches on the new Omarchy, in a separate copy)"
   cd "$OM"
@@ -281,10 +288,15 @@ prepare_omarchy() {
   upstream=$(upstream_ref)
   mkdir -p "${NEXT%/*}" "${PENDING%/*}"
   git worktree add -q --detach "$NEXT" HEAD
-  if ! git -C "$NEXT" rebase -q "$upstream" >/dev/null 2>&1; then
-    git -C "$NEXT" rebase --abort 2>/dev/null || true
-    discard_pending
-    die "a Debian patch no longer applies on the new Omarchy — nothing was changed. Ask Claude to refresh the port."
+  if ! git -C "$NEXT" -c rerere.enabled=true merge -q --no-edit --rerere-autoupdate \
+      -m "Merge upstream Omarchy into the Debian port ($(date +%F))" "$upstream" >/dev/null 2>&1; then
+    # rerere may have resolved (and staged) every conflict from earlier resolutions.
+    if [[ -n $(git -C "$NEXT" diff --name-only --diff-filter=U) ]] ||
+        ! git -C "$NEXT" commit -q --no-edit >/dev/null 2>&1; then
+      git -C "$NEXT" merge --abort 2>/dev/null || true
+      discard_pending
+      die "a Debian patch clashes with this Omarchy update — nothing was changed. Ask Claude to refresh the port."
+    fi
   fi
   new=$(git -C "$NEXT" rev-parse HEAD)
   if [[ $new == "$before" ]]; then
@@ -411,8 +423,9 @@ risky_changes() {
     grep -vE '/i18n/|^shell/.*\.md$' || true
 }
 
-# Mirror the port to the private GitHub backup (remote `backup`). A rebase rewrites the
-# branch, so this force-pushes — but only when everything on GitHub is already contained
+# Mirror the port to the private GitHub backup (remote `backup`). Updates merge, so this is
+# normally a plain fast-forward; the lease still allows the branch to move back (rollback,
+# or the old rebased history) — but only when everything on GitHub is already contained
 # in what was here before the update; otherwise it leaves GitHub alone and says so.
 backup_port() {
   local before=$1 remote_tip

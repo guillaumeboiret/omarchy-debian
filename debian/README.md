@@ -49,7 +49,7 @@ Optional:
 omarchy-debian update
 ```
 
-This rebases the Debian patches onto the latest upstream Omarchy, rebuilds the apps whose recipe changed, and updates Flatpaks and Neovim plugins. The "Update" entry in the Omarchy menu calls it too.
+This merges the latest upstream Omarchy into the Debian patches (a merge, not a rebase, so only today's patches are compared with upstream, and conflicts resolved once are replayed by git rerere), rebuilds the apps whose recipe changed, and updates Flatpaks and Neovim plugins. The "Update" entry in the Omarchy menu calls it too.
 
 ## What's in this folder
 
