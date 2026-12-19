@@ -56,19 +56,9 @@ update-alternatives --set awk /usr/bin/gawk
 # …and for Lua 5.4 (Arch's lua; Debian's default `lua` is 5.1, which lacks -E)
 update-alternatives --set lua-interpreter /usr/bin/lua5.4
 
-# 10. Browser theme colour (Omarchy's narrow passwordless rule). A root-owned COPY, never a link
-#     into the user-writable tree; the script pins PATH and accepts only a 6-hex-digit colour.
-install -o root -g root -m 755 "$OM/bin/omarchy-theme-set-browser-policy" /usr/bin/omarchy-theme-set-browser-policy
-#     Same for the Claude extension installer, which elevates only its packaged /usr/bin copy.
-install -o root -g root -m 755 "$OM/bin/omarchy-install-chromium-claude" /usr/bin/omarchy-install-chromium-claude
-#     Both narrow passwordless rules; the Claude one lets the agents panel (no terminal) seed it.
-for rule in omarchy-theme-browser omarchy-chromium-claude; do
-  sed 's/^%wheel /%sudo /' "$OM/etc/sudoers.d/$rule" > "/tmp/$rule.sudoers"
-  if visudo -cf "/tmp/$rule.sudoers" >/dev/null; then
-    install -o root -g root -m 440 "/tmp/$rule.sudoers" "/etc/sudoers.d/$rule"
-  fi
-  rm -f "/tmp/$rule.sudoers"
-done
+# 10. Browser theme colour and the Claude extension installer: root-owned copies + their narrow
+#     passwordless rules (debian/root-helpers.sh, shared with omarchy-debian update; it also does step 29).
+bash "$OM/debian/root-helpers.sh"
 
 # 11. Feature dependencies found by the manual audit
 apt-get install -y rfkill v4l-utils libxkbcommon-tools systemd-coredump npm python3-nautilus fido2-tools \
@@ -245,20 +235,7 @@ apt-get install -y tailscale
 systemctl enable --now tailscaled.service
 tailscale set --operator="$TARGET_USER"
 
-# 29. Passwordless sudo (Omarchy menu > Setup > Security > Passwordless Sudo, and the bar's red lock).
-#     omarchy-sudo-passwordless runs its root side via sudo from /usr/bin, as Omarchy's package puts it
-#     on Arch. Those are root-owned copies, never symlinks into the checkout: the checkout is
-#     user-writable, so a link would hand root to anything running as the user. Arch's ALPM hook
-#     revokes every grant before the package replaces the helper; on Debian this step does that before
-#     it replaces a changed copy (and stops if revoking fails). The tmpfiles rule clears grants at boot.
-if ! cmp -s "$OM/bin/omarchy-sudo-passwordless" /usr/bin/omarchy-sudo-passwordless ||
-  ! cmp -s "$OM/bin/omarchy-security-functions" /usr/bin/omarchy-security-functions; then
-  if [[ -x /usr/bin/omarchy-sudo-passwordless ]]; then
-    /usr/bin/omarchy-sudo-passwordless __cleanup-all
-  fi
-  install -o root -g root -m 0755 "$OM/bin/omarchy-security-functions" "$OM/bin/omarchy-sudo-passwordless" /usr/bin/
-fi
-install -o root -g root -m 0644 "$OM/etc/tmpfiles.d/omarchy-nopasswd-sudo.conf" /etc/tmpfiles.d/
+# 29. Passwordless sudo helpers: done by debian/root-helpers.sh (step 10 above).
 
 # 30. Ghostty (built by omarchy-debian) is the terminal, GNOME Terminal the fallback. The other
 #     terminals go: foot and xterm (gnome-terminal still provides x-terminal-emulator for xorg/xinit
