@@ -19,7 +19,7 @@ app=/usr/bin/hermes-desktop
 if [[ ! -x $app ]]; then
   app=hermes-desktop
 fi
-setsid uwsm-app -- "$app" >/dev/null 2>&1 &
+setsid omarchy-launch-app -- "$app" >/dev/null 2>&1 &
 
 echo ""
 echo "Hermes Desktop has been installed."

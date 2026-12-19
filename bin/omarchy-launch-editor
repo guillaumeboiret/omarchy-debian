@@ -42,7 +42,7 @@ plain)
   if [[ $inline == "true" ]]; then
     exec "$editor" -- "$@"
   else
-    exec setsid uwsm-app -- "$editor" -- "$@"
+    exec setsid omarchy-launch-app -- "$editor" -- "$@"
   fi
   ;;
 nvim | vim | vi | nano | micro | hx | helix | fresh)
@@ -59,10 +59,10 @@ emacs)
   if [[ $inline == "true" || -z ${WAYLAND_DISPLAY:-} ]]; then
     exec "$editor" -nw "$@"
   else
-    exec setsid uwsm-app -- "$editor" "$@"
+    exec setsid omarchy-launch-app -- "$editor" "$@"
   fi
   ;;
 *)
-  exec setsid uwsm-app -- "$editor" -- "$@"
+  exec setsid omarchy-launch-app -- "$editor" -- "$@"
   ;;
 esac

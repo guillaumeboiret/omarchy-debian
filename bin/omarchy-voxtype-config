@@ -8,4 +8,4 @@
 # panel reads its state each time it opens.
 source omarchy-restart-gum
 
-exec setsid uwsm-app -- xdg-terminal-exec --app-id=org.omarchy.voxtype-config --title="Voxtype Settings" -e voxtype configure
+exec setsid omarchy-launch-app -- xdg-terminal-exec --app-id=org.omarchy.voxtype-config --title="Voxtype Settings" -e voxtype configure

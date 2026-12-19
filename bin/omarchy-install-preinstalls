@@ -10,7 +10,7 @@ if gum confirm --affirmative "$(omarchy-i18n common.yes)" --negative "$(omarchy-
   omarchy-refresh-applications || exit 1
 
   # Mirrors the list in omarchy-remove-preinstalls; both track omarchy-base.packages
-  packages=(aether cliamp libreoffice-fresh pinta obsidian omacut monologue omacalc omawrite hype signed fantasi flowtunes)
+  packages=(aether cliamp libreoffice-fresh obsidian omacut monologue omacalc omawrite hype signed fantasi flowtunes)
   # Debian port: leave out what has no Debian ARM64 package (Hype needs Qt 6.9); Install and Remove
   # filter the same way, so they keep covering the same packages.
   for i in "${!packages[@]}"; do

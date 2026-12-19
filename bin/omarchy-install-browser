@@ -43,6 +43,7 @@ flags_file() {
 copy_chromium_flags() {
   mkdir -p "$(dirname "$1")"
   cp -f "$OMARCHY_PATH/config/chromium-flags.conf" "$1"
+  omarchy-tailscale-bridge browsers
   # Debian port: a Flatpak browser can't reach the native messaging hosts these two install.
   if [[ $1 != "$HOME"/.var/app/* ]]; then
     omarchy-install-chromium-copy-url

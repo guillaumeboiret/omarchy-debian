@@ -494,7 +494,7 @@ else
   if [[ -n ${prefill_text:-} ]]; then
     # Debian port: the window title the way omarchy-launch-tui sets it (OSC 2).
     [[ -n $title ]] && command=(sh -c 'printf "\033]2;%s\007" "$1"; shift; exec "$@"' _ "$title" "${command[@]}")
-    exec setsid uwsm-app -- ghostty --class="$app_id" "--input=raw:$prefill_text" -e "${command[@]}"
+    exec setsid omarchy-launch-app -- ghostty --class="$app_id" "--input=raw:$prefill_text" -e "${command[@]}"
   fi
   exec omarchy-launch-tui --app-id="$app_id" ${title:+"--title=$title"} "${command[@]}"
 fi

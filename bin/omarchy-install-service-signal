@@ -10,7 +10,7 @@ omarchy-pkg-add signal-desktop
 
 echo "Opening Signal..."
 # Debian port: Signal is a Flatpak whose launcher is ~/.local/bin/signal-desktop.
-setsid uwsm-app -- signal-desktop >/dev/null 2>&1 &
+setsid omarchy-launch-app -- signal-desktop >/dev/null 2>&1 &
 
 echo ""
 echo "Signal has been installed."
