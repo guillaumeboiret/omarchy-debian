@@ -1,0 +1,44 @@
+#!/bin/bash
+# Debian version of omarchy-apply-app-setup: the system side of an app from the Install menu (a
+# browser policy, a service, a database container). Runs as you; each root step asks for the
+# password, in the terminal or, without one, in the desktop's dialog.
+#
+#   omarchy-debian-app-setup --check | <app>
+set -euo pipefail
+
+(( $# == 1 )) || { echo "Usage: omarchy-apply-app-setup <app>" >&2; exit 1; }
+[[ $1 != --check ]] || exit 0
+
+source "$OMARCHY_PATH/install/helpers/browser-policy.sh"
+
+as_root() {
+  if (( EUID == 0 )); then "$@"
+  elif [[ -t 0 ]]; then sudo "$@"
+  else pkexec "$@"; fi
+}
+
+run_database() { as_root docker run -d --restart unless-stopped "$@"; }
+
+case $1 in
+chromium) browser_policy_setup_dir /etc/chromium/policies/managed ;;
+chrome) browser_policy_setup_dir /etc/opt/chrome/policies/managed ;;
+brave) browser_policy_setup_dir /etc/brave/policies/managed ;;
+firefox) browser_policy_setup_firefox_distribution /usr/lib/firefox/distribution ;;
+zen) ;;  # a Flatpak, which can't see /opt
+once)
+  # The app is built into ~/.local, where the system's systemd doesn't look for units.
+  as_root install -m 644 "$HOME/.local/lib/systemd/system/once-background.service" /etc/systemd/system/once-background.service
+  as_root systemctl daemon-reload
+  as_root systemctl enable --now once-background.service
+  ;;
+tailscale) as_root systemctl enable --now tailscaled.service ;;
+mysql) run_database -p "127.0.0.1:3306:3306" --name=mysql8 -e MYSQL_ROOT_PASSWORD= -e MYSQL_ALLOW_EMPTY_PASSWORD=true mysql:8.4 ;;
+postgresql) run_database -p "127.0.0.1:5432:5432" --name=postgres18 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18 ;;
+mariadb) run_database -p "127.0.0.1:3306:3306" --name=mariadb11 -e MARIADB_ROOT_PASSWORD= -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=true mariadb:11.8 ;;
+redis) run_database -p "127.0.0.1:6379:6379" --name=redis redis:7 ;;
+mongodb) run_database -p "127.0.0.1:27017:27017" --name mongodb -e MONGO_INITDB_ROOT_USERNAME=admin -e MONGO_INITDB_ROOT_PASSWORD=admin123 mongo:noble ;;
+*)
+  echo "omarchy-apply-app-setup: '$1' isn't available on Debian ARM64" >&2
+  exit 1
+  ;;
+esac

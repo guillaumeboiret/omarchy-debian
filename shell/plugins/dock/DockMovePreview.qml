@@ -4,6 +4,8 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
+import qs.Ui
+import "DockModel.js" as DockModel
 
 // Where the dock would land while it is dragged by its apps button: an
 // outline of it on the nearest edge, jumping between edges as the pointer
@@ -40,14 +42,17 @@ PanelWindow {
     right: true
   }
 
-  Rectangle {
-    readonly property real thickness: preview.dock ? preview.dock.moveThickness : 0
-    readonly property real length: preview.dock ? preview.dock.moveLength : 0
+  CornerRectangle {
     readonly property real gap: Style.spacing.xs
     readonly property real keepLeft: preview.reserved[0] || 0
     readonly property real keepTop: preview.reserved[1] || 0
     readonly property real keepRight: preview.reserved[2] || 0
     readonly property real keepBottom: preview.reserved[3] || 0
+    // As many slots as the dock has, as large as they fit along this edge.
+    readonly property int slots: preview.dock ? preview.dock.itemModel.count + 1 : 1
+    readonly property int pad: preview.dock ? preview.dock.movePad : 0  // Debian port: the dock's box
+    readonly property real room: (preview.vertical ? preview.height - keepTop - keepBottom : preview.width - keepLeft - keepRight) - gap * 2 - pad * 2
+    readonly property int thickness: DockModel.slotSize(preview.dock ? preview.dock.moveSlotSize : 0, room, slots)
 
     x: preview.edge === "left" ? keepLeft + gap
       : preview.edge === "right" ? preview.width - keepRight - gap - width
@@ -55,8 +60,8 @@ PanelWindow {
     y: preview.edge === "top" ? keepTop + gap
       : preview.edge === "bottom" ? preview.height - keepBottom - gap - height
       : keepTop + Math.round((preview.height - keepTop - keepBottom - height) / 2)
-    width: preview.vertical ? thickness : length
-    height: preview.vertical ? length : thickness
+    width: (preview.vertical ? thickness : thickness * slots) + pad * 2
+    height: (preview.vertical ? thickness * slots : thickness) + pad * 2
     radius: Style.cornerRadius
     color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.18)
     border.color: Commons.Color.accent

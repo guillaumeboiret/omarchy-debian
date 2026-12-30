@@ -34,6 +34,7 @@ dropbox                    none:Dropbox has no Linux ARM64 client
 dropbox-cli                none:Dropbox has no Linux ARM64 client
 nautilus-dropbox           none:Dropbox has no Linux ARM64 client
 nordvpn-bin                none:NordVPN has no Debian ARM64 package here
+hermes-desktop             none:The Hermes desktop app is not part of the Debian port
 claude-desktop             none:Claude Desktop has no Linux build; use Claude Code (cx) in the terminal
 openai-codex-desktop       none:Codex Desktop has no Linux ARM64 build
 lmstudio-bin               none:LM Studio has no Linux ARM64 build

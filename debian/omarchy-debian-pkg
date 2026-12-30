@@ -112,11 +112,12 @@ cmd_add() {
       flatpak) flat+=("$target") ;;
       app) apps+=("$target") ;;
       nerdfont) fonts+=("$target") ;;
-      *) echo -e "\033[31m$name: ${target}\033[0m" >&2; failed+=("$name") ;;
+      *) echo -e "\033[31m$name: ${target}\033[0m" >&2
+         [[ ${OMARCHY_DEBIAN_SKIP_UNAVAILABLE:-} == 1 ]] || failed+=("$name") ;;
     esac
   done
   if (( ${#apt[@]} )); then
-    if (( EUID == 0 )); then apt-get install -y "${apt[@]}"; else sudo apt-get install -y "${apt[@]}"; fi || failed+=("${apt[@]}")
+    elevate apt-get install -y "${apt[@]}" || failed+=("${apt[@]}")
   fi
   for t in "${flat[@]}"; do
     flatpak install --user -y --noninteractive flathub "${t%%=*}" && flatpak_launcher "$t" || failed+=("${t%%=*}")
@@ -146,8 +147,15 @@ cmd_drop() {
     esac
   done
   if (( ${#apt[@]} )); then
-    if (( EUID == 0 )); then apt-get remove -y "${apt[@]}"; else sudo apt-get remove -y "${apt[@]}"; fi
+    elevate apt-get remove -y "${apt[@]}"
   fi
+}
+
+# With no terminal to ask in (an install a panel started), polkit asks in its dialog.
+elevate() {
+  if (( EUID == 0 )); then "$@"
+  elif [[ -t 0 ]]; then sudo "$@"
+  else pkexec "$@"; fi
 }
 
 fzf_pick() {

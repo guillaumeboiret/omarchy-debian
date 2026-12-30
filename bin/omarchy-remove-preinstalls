@@ -5,18 +5,25 @@
 if gum confirm --affirmative "$(omarchy-i18n common.yes)" --negative "$(omarchy-i18n common.no)" "$(omarchy-i18n preinstalls.confirmRemove)"; then
   echo -e "Removing preinstalled Omarchy applications...\n"
 
-  omarchy-webapp-remove-all
+  omarchy-webapp-remove-all --keep-listed ~/.local/state/omarchy/google-service-apps
   omarchy-tui-remove-all
+  rm -f ~/.local/share/applications/"Google Services.desktop"
 
   mkdir -p ~/.local/state/omarchy
   touch ~/.local/state/omarchy/preinstalls-removed
   omarchy-restart-hyprctl
 
-  packages=(aether cliamp libreoffice-fresh obsidian omacut monologue omacalc omawrite hype signed fantasi flowtunes)
-  # Debian port: leave out what has no Debian ARM64 package (Hype needs Qt 6.9); Install and Remove
-  # filter the same way, so they keep covering the same packages.
-  for i in "${!packages[@]}"; do
-    omarchy-pkg-available "${packages[i]}" || unset 'packages[i]'
-  done
-  omarchy-pkg-drop "${packages[@]}"
+  omarchy-pkg-drop \
+    aether \
+    cliamp \
+    libreoffice-fresh \
+    obsidian \
+    omacut \
+    monologue \
+    omacalc \
+    omawrite \
+    hype \
+    signed \
+    fantasi \
+    flowtunes
 fi

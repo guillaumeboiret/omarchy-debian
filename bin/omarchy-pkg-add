@@ -5,6 +5,11 @@
 # omarchy:examples=omarchy pkg add jq ripgrep
 # omarchy:requires-sudo=true
 
+for arg in "$@"; do
+  [[ $arg == "--" ]] && break
+  [[ $arg == "-h" || $arg == "--help" ]] && exec omarchy pkg add --help
+done
+
 # Debian port: no pacman/yay here; the Debian backend maps Arch names to apt/Flatpak/Omarchy apps.
 if [[ -f /etc/debian_version ]]; then
   exec "$OMARCHY_PATH/debian/omarchy-debian-pkg" add "$@"

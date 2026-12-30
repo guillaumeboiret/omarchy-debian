@@ -1,7 +1,6 @@
 #!/bin/bash
 
 # omarchy:summary=Restore the preinstalled Omarchy applications (web apps, TUIs, and selected packages).
-# omarchy:requires-sudo=true
 
 if gum confirm --affirmative "$(omarchy-i18n common.yes)" --negative "$(omarchy-i18n common.no)" "$(omarchy-i18n preinstalls.confirmRestore)"; then
   echo -e "Restoring preinstalled Omarchy applications...\n"
@@ -10,13 +9,21 @@ if gum confirm --affirmative "$(omarchy-i18n common.yes)" --negative "$(omarchy-
   omarchy-refresh-applications || exit 1
 
   # Mirrors the list in omarchy-remove-preinstalls; both track omarchy-base.packages
-  packages=(aether cliamp libreoffice-fresh obsidian omacut monologue omacalc omawrite hype signed fantasi flowtunes)
-  # Debian port: leave out what has no Debian ARM64 package (Hype needs Qt 6.9); Install and Remove
-  # filter the same way, so they keep covering the same packages.
-  for i in "${!packages[@]}"; do
-    omarchy-pkg-available "${packages[i]}" || unset 'packages[i]'
-  done
-  if ! omarchy-pkg-add "${packages[@]}"; then
+  # Debian port: leave out what has no Debian ARM64 package instead of failing on it.
+  export OMARCHY_DEBIAN_SKIP_UNAVAILABLE=1
+  if ! omarchy-pkg-add-curated \
+    aether \
+    cliamp \
+    libreoffice-fresh \
+    obsidian \
+    omacut \
+    monologue \
+    omacalc \
+    omawrite \
+    hype \
+    signed \
+    fantasi \
+    flowtunes; then
     echo -e "\nPreinstalls are still marked as removed. Fix the errors above and try again."
     exit 1
   fi

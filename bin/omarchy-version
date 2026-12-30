@@ -2,6 +2,12 @@
 
 # omarchy:summary=Print the installed Omarchy version
 
+case "$#:${1:-}" in
+  0:) ;;
+  1:-h | 1:--help) echo "Usage: omarchy-version"; exit 0 ;;
+  *) echo "Usage: omarchy-version" >&2; exit 2 ;;
+esac
+
 omarchy_path=${OMARCHY_PATH:-/usr/share/omarchy}
 omarchy_path=${omarchy_path%/}
 
@@ -14,6 +20,21 @@ if [[ $omarchy_path != "/usr/share/omarchy" ]]; then
     echo "dev"
   fi
 
+  exit 0
+fi
+
+# Debian port: Omarchy is a git checkout here, with no pacman package to ask.
+# Print the upstream commit the port last merged in omarchy-dev's own format
+# (<release>.r<commit count>.g<hash>), so version checks such as Aether's
+# "needs Omarchy 4.5 or later" can read it.
+if [[ -f /etc/debian_version ]]; then
+  base=$(git -C "$omarchy_path" merge-base HEAD origin/HEAD 2>/dev/null) || exit 1
+  tag=$(git -C "$omarchy_path" describe --tags --abbrev=0 --match 'v[0-9]*' "$base" 2>/dev/null) || exit 1
+  release=${tag#v}
+  release=${release%%-*}
+  [[ $release =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+  count=$(git -C "$omarchy_path" rev-list --count "$base") || exit 1
+  echo "$release.r$count.g$(git -C "$omarchy_path" rev-parse --short=7 "$base")"
   exit 0
 fi
 

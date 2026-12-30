@@ -262,6 +262,30 @@ discard_pending() {
   rm -rf "$NEXT" "$PENDING"
   git -C "$OM" worktree prune
 }
+# Parts of Omarchy are Go programs (cmd/<name>/, called by thin scripts in bin/: themes, agents…).
+# Arch gets them in the package; here they are built into the tree's own bin/ (git-ignored) as
+# <name>-core. Same Go as the apps: the system's if it runs, else mise's.
+build_cores() {
+  local tree=$1 mod dir core go=(go) wanted=" "
+  if ! go version >/dev/null 2>&1; then
+    command -v mise >/dev/null || { warn "Go is needed to build Omarchy's own programs (mise provides it)"; return 1; }
+    go=$(mise latest --installed go 2>/dev/null)  # one that's there already, rather than a new download
+    go=(mise exec "go@${go:-latest}" -- go)
+  fi
+  for mod in "$tree"/cmd/*/go.mod; do
+    [[ -e $mod ]] || continue
+    dir=${mod%/go.mod}; core=${dir##*/}-core; wanted+="$core "
+    # Built beside the old one and moved over it: the running desktop may be using that.
+    if ! (cd "$dir" && CGO_ENABLED=0 GOCACHE="$HOME/.cache/omarchy-debian/go-build" GOMODCACHE="$HOME/.cache/omarchy-debian/go-mod" \
+        GOFLAGS=-modcacherw "${go[@]}" build -trimpath -ldflags='-s -w' -o "$tree/bin/.$core.new" .); then
+      rm -f "$tree/bin/.$core.new"; warn "couldn't build $core"; return 1
+    fi
+    mv -f "$tree/bin/.$core.new" "$tree/bin/$core"
+  done
+  for core in "$tree"/bin/omarchy-*-core; do  # programs this version no longer has
+    [[ ! -e $core || $wanted == *" ${core##*/} "* ]] || rm -f "$core"
+  done
+}
 clean_or_die() {
   [[ -z $(git -C "$OM" status --porcelain --untracked-files=no) ]] || die "uncommitted changes in $OM — commit or stash them first"
 }
@@ -304,6 +328,11 @@ prepare_omarchy() {
     say "Omarchy is already up to date"
     return 0
   fi
+  say "Building Omarchy's own programs"
+  if ! build_cores "$NEXT"; then
+    discard_pending
+    die "Omarchy's own programs don't build here — nothing was changed. Ask Claude to refresh the port."
+  fi
   say "Checking the new Hyprland config"
   if ! verify_config "$NEXT"; then
     discard_pending
@@ -323,7 +352,7 @@ apply_omarchy() {
     backup_port "$(git rev-parse HEAD)"
     return 0
   fi
-  local before new
+  local before new core
   before=$(pending before)
   clean_or_die
   if [[ $(git rev-parse HEAD) != "$before" ]]; then
@@ -334,8 +363,13 @@ apply_omarchy() {
     die "the prepared update has uncommitted changes in $NEXT — commit or discard them first"
   new=$(git -C "$NEXT" rev-parse HEAD)
   verify_config "$NEXT" || die "the prepared update's config doesn't load — nothing was applied. Ask Claude to fix it in $NEXT."
+  build_cores "$NEXT" || die "Omarchy's own programs don't build — nothing was applied. Ask Claude to fix it in $NEXT."
   say "Applying the Omarchy update"
   git update-ref refs/omarchy/pre-update "$before"   # keeps the old port reachable for rollback
+  # The programs first: the new scripts call them from the moment they are there.
+  for core in "$NEXT"/bin/omarchy-*-core; do
+    [[ ! -e $core ]] || { cp "$core" "$OM/bin/.${core##*/}.new" && mv -f "$OM/bin/.${core##*/}.new" "$OM/bin/${core##*/}"; }
+  done
   git reset -q --hard "$new"
   mkdir -p "${LAST_UPDATE%/*}"
   printf 'before=%s\nafter=%s\nold_base=%s\nnew_base=%s\nwhen=%s\n' "$before" "$new" \
@@ -396,6 +430,7 @@ rollback_omarchy() {
   git cat-file -e "$before^{commit}" 2>/dev/null || die "the pre-update port ($before) is gone — ask Claude."
   say "Undoing the Omarchy update of $when"
   git reset -q --hard "$before"
+  build_cores "$OM" || warn "couldn't rebuild Omarchy's own programs — theme switching may not work"
   rm -f "$LAST_UPDATE"
   command -v hyprctl >/dev/null && [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && { hyprctl reload >/dev/null; omarchy-restart-shell >/dev/null 2>&1 || true; }
   # The GitHub backup got the update; put it back too, but only over exactly that commit.

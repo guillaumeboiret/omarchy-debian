@@ -5,11 +5,11 @@
 set -e
 
 echo "Installing VSCode..."
-omarchy-pkg-add visual-studio-code-bin
+omarchy-pkg-add-curated visual-studio-code-bin
 
 # Debian port: VS Code is the Flatpak there, which keeps its settings under ~/.var/app.
 settings_dir=~/.config/Code/User
-desktop_id=code
+desktop_id=com.microsoft.VSCode
 if command -v flatpak >/dev/null && flatpak info --user com.visualstudio.code >/dev/null 2>&1; then
   settings_dir=~/.var/app/com.visualstudio.code/config/Code/User
   desktop_id=com.visualstudio.code

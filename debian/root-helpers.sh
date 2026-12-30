@@ -30,7 +30,7 @@ done
 if ! cmp -s "$OM/bin/omarchy-sudo-passwordless" /usr/bin/omarchy-sudo-passwordless ||
   ! cmp -s "$OM/bin/omarchy-security-functions" /usr/bin/omarchy-security-functions; then
   if [[ -x /usr/bin/omarchy-sudo-passwordless ]]; then
-    /usr/bin/omarchy-sudo-passwordless __cleanup-all
+    /usr/bin/omarchy-sudo-passwordless __package-removing
   fi
   install -o root -g root -m 0755 "$OM/bin/omarchy-security-functions" "$OM/bin/omarchy-sudo-passwordless" /usr/bin/
 fi

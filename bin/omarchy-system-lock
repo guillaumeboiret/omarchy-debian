@@ -5,9 +5,14 @@
 # omarchy:name=lock
 # omarchy:examples=omarchy system lock
 
-# Tiny has no lock screen (it's the shell's), so locking signs out: boot signs
-# in by itself only once, so the login screen then asks for the password.
-if [[ ${OMARCHY_TINY:-} == "1" ]]; then
+# Omarchy Cloud sessions (both Tiny and Full) are remote headless VMs typically
+# provisioned via SSH keys without a PAM login password; locking on idle or
+# hotkey would lock out passwordless users, so locking is intentionally a no-op.
+# Desktop Tiny has no lock screen (it's the shell's), so locking signs out: boot
+# signs in by itself only once, so the login screen then asks for the password.
+if [[ ${OMARCHY_CLOUD:-} == "1" || -f ${XDG_RUNTIME_DIR:-/run/user/$UID}/omarchy-cloud ]]; then
+  exit 0
+elif [[ ${OMARCHY_TINY:-} == "1" ]]; then
   omarchy-system logout
 else
   # Debian port: a monitor stuck at 0x0 crashes the lock screen and leaves the session
@@ -45,7 +50,7 @@ if pgrep -x "1password" >/dev/null && omarchy-cmd-present 1password; then
 fi
 
 # Avoid running screensaver when locked
-screensaver='[/]usr/lib/omarchy-screensaver/omarchy-screensaver'
+screensaver='[/]usr/lib/omarchy-screensaver/omarchy-screensaver|^(/bin/bash|quickshell -p) [^ ]*/omarchy-screensaver-run'
 # Debian port: keep the screensaver up until the compositor confirms the lock covers every output
 # ("secure"), or closing it first shows the desktop for a moment. Gives up after 3 s.
 if pgrep -f "$screensaver" >/dev/null; then
