@@ -15,7 +15,7 @@ work=$(mktemp -d) || exit 1
 pid=""
 # Killed outright: Quickshell 0.3.0 can crash on a clean exit and offer to restart itself.
 trap '[[ -z $pid ]] || kill -9 $(pgrep -P "$pid") "$pid" 2>/dev/null; wait 2>/dev/null; rm -rf "$work"' EXIT
-mkdir -m 700 "$work/run"
+mkdir -m 700 "$work/run"; : >"$work/log"
 
 files=$(find "$tree/shell" -name '*.qml' ! -name shell.qml ! -name debian-check.qml
   [[ ! -d $HOME/.config/omarchy/plugins ]] || find -L "$HOME/.config/omarchy/plugins" -name '*.qml')
