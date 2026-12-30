@@ -1,0 +1,40 @@
+#!/bin/bash
+# Does the Omarchy shell in this tree (bar, menus, panels, and your own plugins) load on the
+# installed Qt and Quickshell? Only compiles it, in a separate Quickshell with a home of its own:
+# opens no window and leaves the running shell alone. Usage: check-shell [tree]
+#
+# Exits 1 with what doesn't load; 0 when all does, or when there is no session to check in.
+set -uo pipefail
+tree=$(cd "${1:-$OMARCHY_PATH}" && pwd) || exit 1
+[[ -f $tree/shell/debian-check.qml && -n ${WAYLAND_DISPLAY:-} ]] && command -v quickshell >/dev/null || exit 0
+
+display=$WAYLAND_DISPLAY
+[[ $display == /* ]] || display=${XDG_RUNTIME_DIR:-/run/user/$UID}/$display
+[[ -S $display ]] || exit 0
+work=$(mktemp -d) || exit 1
+pid=""
+# Killed outright: Quickshell 0.3.0 can crash on a clean exit and offer to restart itself.
+trap '[[ -z $pid ]] || kill -9 $(pgrep -P "$pid") "$pid" 2>/dev/null; wait 2>/dev/null; rm -rf "$work"' EXIT
+mkdir -m 700 "$work/run"
+
+files=$(find "$tree/shell" -name '*.qml' ! -name shell.qml ! -name debian-check.qml
+  [[ ! -d $HOME/.config/omarchy/plugins ]] || find -L "$HOME/.config/omarchy/plugins" -name '*.qml')
+env -i HOME="$work" LANG=C.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin XDG_RUNTIME_DIR="$work/run" \
+  WAYLAND_DISPLAY="$display" QT_QPA_PLATFORM=wayland OMARCHY_PATH="$tree" OMARCHY_CHECK_QML="$files" \
+  quickshell -n -p "$tree/shell/debian-check.qml" >"$work/log" 2>&1 &
+pid=$!
+for _ in {1..120}; do
+  grep -q "CHECK-DONE" "$work/log" && break
+  kill -0 "$pid" 2>/dev/null || break
+  sleep 0.5
+done
+
+result=$(grep -oE 'CHECK-DONE [0-9]+ [0-9]+' "$work/log")
+if [[ -z $result ]]; then
+  echo "The shell check didn't finish:" >&2
+  tail -n 5 "$work/log" >&2
+  exit 1
+fi
+[[ ${result##* } == 0 ]] && exit 0
+grep -oE 'CHECK-BAD .*' "$work/log" | sed "s/^CHECK-BAD /  /; s|$tree/||g; s|$HOME|~|g" >&2
+exit 1

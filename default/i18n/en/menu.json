@@ -1693,6 +1693,10 @@
   "update.omarchy": {
     "label": "Omarchy"
   },
+  "update.undo": {
+    "label": "Undo last update",
+    "description": "Put Omarchy back as it was before the last update"
+  },
   "update.channel": {
     "label": "Channel"
   },

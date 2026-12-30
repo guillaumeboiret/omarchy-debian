@@ -338,6 +338,11 @@ prepare_omarchy() {
     discard_pending
     die "the new Omarchy config doesn't load on this Hyprland — nothing was changed. Ask Claude to refresh the port."
   fi
+  say "Checking the new shell"
+  if ! "$NEXT/debian/check-shell" "$NEXT"; then
+    discard_pending
+    die "the new Omarchy shell doesn't load on this Qt/Quickshell (above) — nothing was changed. Ask Claude to refresh the port."
+  fi
   printf 'before=%s\nold_base=%s\nnew_base=%s\nprepared=%s\n' "$before" \
     "$(git merge-base "$before" "$upstream")" "$(git merge-base "$new" "$upstream")" "$(date '+%A %-d %B %H:%M')" >"$PENDING"
   say "New in Omarchy:"
@@ -363,6 +368,7 @@ apply_omarchy() {
     die "the prepared update has uncommitted changes in $NEXT — commit or discard them first"
   new=$(git -C "$NEXT" rev-parse HEAD)
   verify_config "$NEXT" || die "the prepared update's config doesn't load — nothing was applied. Ask Claude to fix it in $NEXT."
+  "$NEXT/debian/check-shell" "$NEXT" || die "the prepared update's shell doesn't load — nothing was applied. Ask Claude to fix it in $NEXT."
   build_cores "$NEXT" || die "Omarchy's own programs don't build — nothing was applied. Ask Claude to fix it in $NEXT."
   say "Applying the Omarchy update"
   git update-ref refs/omarchy/pre-update "$before"   # keeps the old port reachable for rollback

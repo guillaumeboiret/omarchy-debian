@@ -862,6 +862,8 @@
   "dock.backgroundAuto": "Auto",
   "dock.backgroundClear": "Clear",
   "dock.backgroundGlassy": "Glassy",
+  "overview.noWindows": "No open windows",
+  "power.last24Hours": "LAST 24 HOURS",
   "voice.confirmDirectory": "In %1",
   "vm.title": "Omamox",
   "vm.openApp": "Open Omamox (O)",

@@ -361,7 +361,8 @@ Item {
         Text {
           anchors.centerIn: parent
           visible: root.opened && root.arranged.items.length === 0
-          text: "No open windows"
+          textFormat: Text.PlainText
+          text: Commons.I18n.t("overview.noWindows")
           color: Commons.Color.menu.text
           font.family: Style.font.menuFamily
           font.pixelSize: Style.font.heading

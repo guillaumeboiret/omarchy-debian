@@ -166,7 +166,7 @@ Column {
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       textFormat: Text.PlainText
-      text: "LAST 24 HOURS"
+      text: Commons.I18n.t("power.last24Hours")
       color: history.foreground
       opacity: 0.6
       font.family: history.fontFamily
